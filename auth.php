@@ -13,9 +13,14 @@ if (!function_exists('nuviEsSolicitudAsincrona')) {
         $solicitadaCon = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
         $modoFetch = strtolower((string) ($_SERVER['HTTP_SEC_FETCH_MODE'] ?? ''));
 
-        return strpos($accept, 'application/json') !== false
-            || $solicitadaCon === 'xmlhttprequest'
-            || ($modoFetch !== '' && $modoFetch !== 'navigate');
+        if (strpos($accept, 'application/json') !== false || $solicitadaCon === 'xmlhttprequest') {
+            return true;
+        }
+        // El service worker reenvía navegaciones como same-origin con Accept: text/html.
+        if ($modoFetch === 'navigate' || strpos($accept, 'text/html') !== false) {
+            return false;
+        }
+        return $modoFetch !== '';
     }
 }
 
