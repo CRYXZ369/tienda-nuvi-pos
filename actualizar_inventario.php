@@ -29,35 +29,77 @@ $hayActivo = $tieneActivo && mysqli_num_rows($tieneActivo) > 0;
 
 try {
     if (($_POST['accion'] ?? '') === 'eliminar') {
-        // Nunca se borra una fila: se pausa y queda íntegra para auditoría,
-        // ventas históricas y una posible reactivación.
         if (($_SESSION['rol'] ?? '') !== 'admin') {
-            throw new Exception('Sólo administración puede desactivar productos.');
+            throw new Exception('Sólo administración puede eliminar productos.');
         }
-        if (!$hayActivo) {
-            throw new Exception('La base aún no tiene el campo de estado del producto.');
+
+        mysqli_begin_transaction($conexion);
+        try {
+            $productoStmt = mysqli_prepare($conexion, 'SELECT nombre, codigo_barras, precio_venta, stock FROM productos WHERE id = ? LIMIT 1 FOR UPDATE');
+            if (!$productoStmt) {
+                throw new Exception('No se pudo consultar el producto.');
+            }
+            mysqli_stmt_bind_param($productoStmt, 'i', $id);
+            mysqli_stmt_execute($productoStmt);
+            $producto = mysqli_fetch_assoc(mysqli_stmt_get_result($productoStmt));
+            mysqli_stmt_close($productoStmt);
+            if (!$producto) {
+                throw new Exception('No se encontró el producto.');
+            }
+
+            // Limpia referencias auxiliares sin tocar detalle_ventas, compra_detalles ni movimientos_inventario.
+            foreach ([
+                ['pos_scores', 'producto_id'],
+                ['proveedor_productos', 'id_producto'],
+                ['lotes_inventario', 'id_producto'],
+            ] as [$tablaAux, $colAux]) {
+                $resTabla = mysqli_query($conexion, "SHOW TABLES LIKE '{$tablaAux}'");
+                if ($resTabla instanceof mysqli_result && mysqli_num_rows($resTabla) > 0) {
+                    $stmtAux = mysqli_prepare($conexion, "DELETE FROM `{$tablaAux}` WHERE `{$colAux}` = ?");
+                    if ($stmtAux) {
+                        mysqli_stmt_bind_param($stmtAux, 'i', $id);
+                        mysqli_stmt_execute($stmtAux);
+                        mysqli_stmt_close($stmtAux);
+                    }
+                }
+            }
+
+            $stmt = mysqli_prepare($conexion, 'DELETE FROM productos WHERE id = ? LIMIT 1');
+            if (!$stmt) {
+                throw new Exception('No se pudo preparar la eliminación.');
+            }
+            mysqli_stmt_bind_param($stmt, 'i', $id);
+            if (!mysqli_stmt_execute($stmt) || mysqli_stmt_affected_rows($stmt) < 1) {
+                $errno = (int) mysqli_stmt_errno($stmt);
+                mysqli_stmt_close($stmt);
+                if ($errno === 1451) {
+                    throw new Exception('El producto está vinculado en la base de datos y no puede borrarse; usa "Pausar".');
+                }
+                throw new Exception('No se encontró el producto o no se pudo eliminar.');
+            }
+            mysqli_stmt_close($stmt);
+            mysqli_commit($conexion);
+        } catch (Throwable $errorEliminar) {
+            mysqli_rollback($conexion);
+            if ((int) $errorEliminar->getCode() === 1451) {
+                throw new Exception('El producto está vinculado en la base de datos y no puede borrarse; usa "Pausar".');
+            }
+            throw $errorEliminar;
         }
-        $productoStmt = mysqli_prepare($conexion, 'SELECT nombre, codigo_barras FROM productos WHERE id = ? LIMIT 1');
-        mysqli_stmt_bind_param($productoStmt, 'i', $id);
-        mysqli_stmt_execute($productoStmt);
-        $producto = mysqli_fetch_assoc(mysqli_stmt_get_result($productoStmt));
-        if (!$producto) {
-            throw new Exception('No se encontró el producto.');
-        }
-        $stmt = mysqli_prepare($conexion, 'UPDATE productos SET activo = 0 WHERE id = ?');
-        mysqli_stmt_bind_param($stmt, 'i', $id);
-        if (!mysqli_stmt_execute($stmt) || mysqli_stmt_affected_rows($stmt) < 1) {
-            throw new Exception('No se encontró el producto o no se pudo desactivar.');
-        }
+
         nuviRegistrarAuditoria(
             $conexion,
-            'producto_desactivado',
+            'producto_eliminado',
             'producto',
             $id,
-            'Producto desactivado: ' . (string) $producto['nombre'],
-            ['codigo_barras' => $producto['codigo_barras'] ?? null]
+            'Producto eliminado: ' . (string) $producto['nombre'],
+            [
+                'codigo_barras' => $producto['codigo_barras'] ?? null,
+                'precio_venta' => (float) ($producto['precio_venta'] ?? 0),
+                'stock' => (float) ($producto['stock'] ?? 0),
+            ]
         );
-        responderInventario('ok', 'Producto desactivado; su historial se conserva.');
+        responderInventario('ok', 'Producto eliminado permanentemente del inventario.');
     }
 
     $columna = trim((string) ($_POST['columna'] ?? ''));

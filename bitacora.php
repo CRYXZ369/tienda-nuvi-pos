@@ -57,7 +57,7 @@ $estadoRespaldo = nuviEstadoRespaldo();
 $disponible = isset($conexion) && $conexion instanceof mysqli && nuviAuditoriaDisponible($conexion);
 $accionesPermitidas = [
     'venta_creada', 'venta_fiada_creada', 'venta_editada', 'venta_devuelta', 'ticket_impreso', 'ticket_copia_impresa',
-    'producto_creado', 'producto_actualizado', 'producto_desactivado',
+    'producto_creado', 'producto_actualizado', 'producto_desactivado', 'producto_eliminado',
     'libreta_abono', 'libreta_ajustada', 'libreta_recargo_diario', 'libreta_recargo_semanal', 'libreta_recargo_corregido_semanal', 'libreta_interes_simple', 'cliente_creado', 'cliente_actualizado', 'cliente_archivado', 'cliente_desarchivado',
     'corte_creado', 'corte_actualizado', 'terminal_creada', 'terminal_actualizada',
     'terminal_estado_actualizado', 'usuario_creado', 'usuario_actualizado', 'usuario_desactivado',

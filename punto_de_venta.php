@@ -597,6 +597,55 @@
                 background: #14532d !important; color: #f0fdf4 !important; border-color: #22c55e !important;
             }
 
+            .modal-venta-libre-backdrop {
+                display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58);
+                z-index: 1050; padding: 16px; align-items: center; justify-content: center;
+            }
+            .modal-venta-libre-card {
+                background: #ffffff; color: #1e293b; width: 100%; max-width: 440px;
+                border-radius: 18px; padding: 24px; box-shadow: 0 22px 55px rgba(15, 23, 42, 0.28);
+                border: 1px solid #e2e8f0;
+            }
+            .modal-venta-libre-card h2 { margin: 0 0 6px; font-size: 1.45rem; color: #0f766e; }
+            .modal-venta-libre-sub { margin: 0 0 18px; color: #64748b; font-size: .92rem; line-height: 1.4; }
+            .modal-venta-libre-campo { margin-bottom: 14px; }
+            .modal-venta-libre-campo label { display: block; font-weight: 700; margin-bottom: 6px; font-size: .92rem; color: #334155; }
+            .modal-venta-libre-campo input {
+                width: 100%; padding: 12px 14px; border: 2px solid #cbd5e1; border-radius: 10px;
+                font-size: 1.05rem; background: #ffffff; color: #0f172a;
+            }
+            .modal-venta-libre-campo input:focus { border-color: #0f766e; outline: none; box-shadow: 0 0 0 3px rgba(15, 118, 110, .18); }
+            .modal-venta-libre-campo input.monto-libre { font-size: 1.35rem; font-weight: 700; text-align: center; }
+            .modal-venta-libre-ayuda { display: block; margin-top: 5px; font-size: .8rem; color: #64748b; }
+            .modal-venta-libre-error {
+                display: none; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px;
+                background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; font-size: .9rem; font-weight: 600;
+            }
+            .modal-venta-libre-acciones { display: flex; gap: 10px; margin-top: 16px; }
+            .modal-venta-libre-acciones button { flex: 1; padding: 13px 16px; border-radius: 10px; font-weight: 700; font-size: 1rem; }
+            .btn-venta-libre-agregar { background: #0f766e; color: #ffffff; }
+            .btn-venta-libre-agregar:hover { background: #0d665f; }
+            .btn-venta-libre-agregar:disabled { opacity: .65; cursor: wait; }
+            .btn-venta-libre-cancelar { background: #e2e8f0; color: #1e293b; }
+            .btn-venta-libre-cancelar:hover { background: #cbd5e1; }
+            .btn-venta-libre-existente {
+                display: none; width: 100%; margin: 0 0 12px; padding: 10px 12px;
+                border-radius: 10px; background: #2563eb; color: #ffffff; font-weight: 700;
+            }
+            html.nuvi-tema-oscuro .modal-venta-libre-card {
+                background: #172033 !important; color: #e2e8f0 !important; border-color: #334155 !important;
+            }
+            html.nuvi-tema-oscuro .modal-venta-libre-card h2 { color: #2dd4bf !important; }
+            html.nuvi-tema-oscuro .modal-venta-libre-sub,
+            html.nuvi-tema-oscuro .modal-venta-libre-ayuda,
+            html.nuvi-tema-oscuro .modal-venta-libre-campo label { color: #cbd5e1 !important; }
+            html.nuvi-tema-oscuro .modal-venta-libre-error {
+                background: #4c1d27 !important; border-color: #dc2626 !important; color: #fecaca !important;
+            }
+            html.nuvi-tema-oscuro .btn-venta-libre-cancelar {
+                background: #334155 !important; color: #f8fafc !important;
+            }
+
             /* El editor se monta fuera del contenedor principal y su contenido
                se genera dinámicamente; estas reglas evitan celdas claras con
                texto claro en el tema oscuro. */
@@ -725,6 +774,9 @@
             <h1>🏪 Punto de Venta - Nuvi</h1>
 
             <div style="display:flex; justify-content:flex-end; gap:10px; margin:-8px 0 18px 0; align-items:center; flex-wrap:wrap;">
+                <button id="btn-venta-libre" onclick="abrirVentaLibre()" type="button" style="background:#0f766e; color:white; padding:10px 14px; border:none; border-radius:10px; font-weight:700; cursor:pointer;">
+                    🏷️ Venta libre
+                </button>
                 <button onclick="abrirLibreta()" type="button" style="background:#0e5a77; color:white; padding:10px 14px; border:none; border-radius:10px; font-weight:700;">
                     📖 Libreta
                 </button>
@@ -833,6 +885,34 @@
                     <div id="contenidoEditarVenta" style="margin: 0; padding: 25px; overflow-y: auto; flex: 1;">
                         <!-- Contenido se cargará aquí -->
                     </div>
+                </div>
+            </div>
+
+            <div id="modalVentaLibre" class="modal-venta-libre-backdrop" role="dialog" aria-modal="true" aria-labelledby="tituloVentaLibre" onclick="if(event.target.id==='modalVentaLibre') cerrarVentaLibre();">
+                <div class="modal-venta-libre-card">
+                    <h2 id="tituloVentaLibre">Venta Libre</h2>
+                    <p class="modal-venta-libre-sub">Registra un producto nuevo o provisional en el inventario y agrégalo al instante a esta venta.</p>
+                    <form id="formVentaLibre" novalidate>
+                        <div class="modal-venta-libre-campo">
+                            <label for="venta-libre-monto">Monto / Precio de venta ($)</label>
+                            <input type="number" id="venta-libre-monto" class="monto-libre" min="0.01" max="999999.99" step="0.01" inputmode="decimal" placeholder="0.00" required>
+                        </div>
+                        <div class="modal-venta-libre-campo">
+                            <label for="venta-libre-nombre">Nombre provisional del producto</label>
+                            <input type="text" id="venta-libre-nombre" maxlength="100" autocomplete="off" placeholder="Ej. Galletas nuevas, Dulces, etc." required>
+                        </div>
+                        <div class="modal-venta-libre-campo">
+                            <label for="venta-libre-codigo">Código de barras (opcional)</label>
+                            <input type="text" id="venta-libre-codigo" maxlength="80" autocomplete="off" placeholder="Escanea o escribe el código">
+                            <small class="modal-venta-libre-ayuda">Si lo dejas vacío se generará un código provisional (VL...). Luego podrás completar costo, marca y stock en Inventario.</small>
+                        </div>
+                        <div id="venta-libre-error" class="modal-venta-libre-error" role="alert"></div>
+                        <button type="button" id="btn-venta-libre-usar-existente" class="btn-venta-libre-existente"></button>
+                        <div class="modal-venta-libre-acciones">
+                            <button type="submit" id="btn-guardar-venta-libre" class="btn-venta-libre-agregar">Agregar</button>
+                            <button type="button" class="btn-venta-libre-cancelar" onclick="cerrarVentaLibre()">Cancelar</button>
+                        </div>
+                    </form>
                 </div>
             </div>
 
@@ -1098,6 +1178,7 @@
                 labelCambio: document.getElementById('label-cambio'),
                 modalVentasRecientes: document.getElementById('modalVentasRecientes'),
                 modalEditarVenta: document.getElementById('modalEditarVenta'),
+                modalVentaLibre: document.getElementById('modalVentaLibre'),
                 comisionTarjetaInfo: document.getElementById('comision-tarjeta-info'),
                 comisionMontoProductos: document.getElementById('comisionMontoProductos'),
                 comisionMontoTerminal: document.getElementById('comisionMontoTerminal'),
@@ -1537,7 +1618,7 @@
             });
 
             function nuviHayModalPosAbierto() {
-                return [DOM.modalLibreta, DOM.modalVentasRecientes, DOM.modalEditarVenta].some(modal =>
+                return [DOM.modalLibreta, DOM.modalVentasRecientes, DOM.modalEditarVenta, DOM.modalVentaLibre].some(modal =>
                     modal && window.getComputedStyle(modal).display !== 'none'
                 );
             }
@@ -5198,6 +5279,200 @@
                         alert('❌ Error al guardar cambios: ' + err.message);
                     });
             }
+
+            // ============================================
+            // 🏷️ MÓDULO: VENTA LIBRE (PRODUCTO PROVISIONAL)
+            // ============================================
+            let productoExistenteVentaLibre = null;
+
+            function mostrarErrorVentaLibre(mensaje, productoExistente = null) {
+                const box = document.getElementById('venta-libre-error');
+                const btnExistente = document.getElementById('btn-venta-libre-usar-existente');
+                if (box) {
+                    box.textContent = mensaje || '';
+                    box.style.display = mensaje ? 'block' : 'none';
+                }
+                productoExistenteVentaLibre = productoExistente && productoExistente.id ? productoExistente : null;
+                if (btnExistente) {
+                    if (productoExistenteVentaLibre) {
+                        btnExistente.textContent = `Agregar existente: ${productoExistenteVentaLibre.nombre} ($${Number(productoExistenteVentaLibre.precio_venta || 0).toFixed(2)})`;
+                        btnExistente.style.display = 'block';
+                    } else {
+                        btnExistente.style.display = 'none';
+                    }
+                }
+            }
+
+            function abrirVentaLibre() {
+                const modal = DOM.modalVentaLibre;
+                if (!modal) return;
+                const form = document.getElementById('formVentaLibre');
+                if (form) form.reset();
+                mostrarErrorVentaLibre('');
+                modal.style.display = 'flex';
+                const inputMonto = document.getElementById('venta-libre-monto');
+                setTimeout(() => { if (inputMonto) inputMonto.focus(); }, 20);
+            }
+
+            function cerrarVentaLibre(enfocarBuscador = true) {
+                if (DOM.modalVentaLibre) {
+                    DOM.modalVentaLibre.style.display = 'none';
+                }
+                mostrarErrorVentaLibre('');
+                if (enfocarBuscador && typeof nuviEnfocarBuscadorSinTeclado === 'function') {
+                    nuviEnfocarBuscadorSinTeclado();
+                }
+            }
+
+            function nuviAgregarProductoAlCatalogoYCarrito(producto) {
+                if (!producto || !producto.id) return;
+                const normalizado = {
+                    ...producto,
+                    precio_venta: Number(producto.precio_venta),
+                    stock: Number(producto.stock || 0),
+                    _searchText: `${producto.nombre || ''} ${producto.marca || ''} ${producto.categoria || ''} ${producto.codigo_barras || ''}`.toLowerCase()
+                };
+                const idx = PRODUCTOS_LOCALES.findIndex(p => String(p.id) === String(normalizado.id));
+                if (idx >= 0) {
+                    PRODUCTOS_LOCALES[idx] = normalizado;
+                } else {
+                    PRODUCTOS_LOCALES.push(normalizado);
+                }
+                indexarCodigosCatalogo(PRODUCTOS_LOCALES);
+                guardarCatalogoCachePos(PRODUCTOS_LOCALES);
+                try {
+                    localStorage.setItem('nuvi_productos_actualizados', String(Date.now()));
+                } catch (e) {}
+                if (window.NuviEmergencia && typeof NuviEmergencia.guardarCatalogo === 'function') {
+                    NuviEmergencia.guardarCatalogo(
+                        ID_USUARIO_ACTUAL,
+                        <?php echo json_encode((string) ($_SESSION['nombre'] ?? ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
+                        PRODUCTOS_LOCALES
+                    ).catch(() => {});
+                }
+                procesarProducto(normalizado, 1);
+            }
+
+            (() => {
+                const form = document.getElementById('formVentaLibre');
+                const inputMonto = document.getElementById('venta-libre-monto');
+                const inputNombre = document.getElementById('venta-libre-nombre');
+                const inputCodigo = document.getElementById('venta-libre-codigo');
+                const btnGuardar = document.getElementById('btn-guardar-venta-libre');
+                const btnUsarExistente = document.getElementById('btn-venta-libre-usar-existente');
+
+                if (btnUsarExistente) {
+                    btnUsarExistente.addEventListener('click', () => {
+                        if (!productoExistenteVentaLibre) return;
+                        const elegido = productoExistenteVentaLibre;
+                        nuviAgregarProductoAlCatalogoYCarrito(elegido);
+                        cerrarVentaLibre(true);
+                        mostrarToast(`Agregado producto existente: ${elegido.nombre}`, 'info');
+                    });
+                }
+
+                if (inputCodigo) {
+                    // Si el cajero escanea primero en el campo código, Enter pasa al
+                    // campo faltante en vez de enviar con monto o nombre vacíos.
+                    inputCodigo.addEventListener('keydown', (evento) => {
+                        if (evento.key !== 'Enter') return;
+                        const montoOk = Number(String(inputMonto?.value || '').replace(',', '.')) > 0;
+                        const nombreOk = String(inputNombre?.value || '').trim() !== '';
+                        if (!montoOk) {
+                            evento.preventDefault();
+                            inputMonto?.focus();
+                        } else if (!nombreOk) {
+                            evento.preventDefault();
+                            inputNombre?.focus();
+                        }
+                    });
+                }
+
+                document.addEventListener('keydown', (evento) => {
+                    if (evento.key === 'Escape' && DOM.modalVentaLibre && DOM.modalVentaLibre.style.display !== 'none') {
+                        cerrarVentaLibre(true);
+                    }
+                });
+
+                if (form) {
+                    form.addEventListener('submit', async (evento) => {
+                        evento.preventDefault();
+                        if (btnGuardar?.disabled) return;
+                        mostrarErrorVentaLibre('');
+
+                        const monto = Number(String(inputMonto?.value || '').replace(',', '.').trim());
+                        const nombre = String(inputNombre?.value || '').replace(/\s+/g, ' ').trim();
+                        const codigo = String(inputCodigo?.value || '').trim();
+
+                        if (!Number.isFinite(monto) || monto <= 0 || monto > 999999.99) {
+                            mostrarErrorVentaLibre('Escribe un monto válido mayor a $0.00.');
+                            inputMonto?.focus();
+                            return;
+                        }
+                        if (!nombre) {
+                            mostrarErrorVentaLibre('Escribe un nombre provisional para el producto.');
+                            inputNombre?.focus();
+                            return;
+                        }
+                        if (codigo && (/[\s\x00-\x1F\x7F]/.test(codigo) || codigo.length > 80)) {
+                            mostrarErrorVentaLibre('El código de barras no debe llevar espacios ni superar 80 caracteres.');
+                            inputCodigo?.focus();
+                            return;
+                        }
+
+                        const textoOriginal = btnGuardar ? btnGuardar.textContent : 'Agregar';
+                        if (btnGuardar) {
+                            btnGuardar.disabled = true;
+                            btnGuardar.textContent = 'Guardando…';
+                        }
+
+                        try {
+                            const respuesta = await fetch('registrar_producto_venta_libre.php', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: nuvi_headersMutacion({
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json'
+                                }),
+                                body: JSON.stringify({
+                                    precio_venta: Math.round(monto * 100) / 100,
+                                    nombre,
+                                    codigo_barras: codigo
+                                })
+                            });
+
+                            if (respuesta.status === 401) {
+                                nuvi_avisarSesionCaducada();
+                                cerrarVentaLibre(false);
+                                return;
+                            }
+
+                            const datos = await respuesta.json().catch(() => ({}));
+                            if (!respuesta.ok || !datos.success || !datos.producto) {
+                                const existente = datos.code === 'CODIGO_REPETIDO' && datos.activo && datos.producto_existente
+                                    ? datos.producto_existente
+                                    : null;
+                                mostrarErrorVentaLibre(datos.message || 'No se pudo registrar el producto.', existente);
+                                return;
+                            }
+
+                            nuviAgregarProductoAlCatalogoYCarrito(datos.producto);
+                            cerrarVentaLibre(true);
+                            mostrarToast(
+                                `Producto guardado (${datos.producto.codigo_barras}) y agregado a la venta`,
+                                'info'
+                            );
+                        } catch (error) {
+                            mostrarErrorVentaLibre('Sin conexión con el servidor. Venta Libre requiere conexión para guardar el producto en la base de datos.');
+                        } finally {
+                            if (btnGuardar) {
+                                btnGuardar.disabled = false;
+                                btnGuardar.textContent = textoOriginal;
+                            }
+                        }
+                    });
+                }
+            })();
 
             // Ejemplo de lógica para resaltar stock bajo
             function verificarStock(producto) {

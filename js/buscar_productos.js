@@ -974,24 +974,40 @@ function toggleActivo(id, fila, btn) {
 }
 
 function eliminarProducto(id, fila) {
-    if (!confirm('¿Desactivar este producto? Se marcará como inactivo y no aparecerá en el POS.')) return;
+    if (!confirm('¿Eliminar este producto de forma permanente del inventario?\n\nEsta acción no se puede deshacer. Si solo quieres ocultarlo temporalmente, usa "Pausar".')) return;
     const formData = new FormData();
     formData.append('id', id);
     formData.append('accion', 'eliminar');
 
     fetch('actualizar_inventario.php', { method: 'POST', body: formData })
-            .then(async res => {
-                const json = await leerRespuestaJson(res);
-                if (json && json.status === 'ok') {
-                    fila.style.opacity = '0.5';
-                    const btnToggle = fila.querySelector('.btn-toggle'); if (btnToggle) btnToggle.textContent = 'Reactivar';
-                    flashRow(fila);
-                    try { localStorage.setItem('nuvi_product_deactivated', JSON.stringify({ id: id, ts: Date.now() })); } catch (e) {}
-                    invalidarCatalogoPos();
-                } else {
-                    alert('Error al desactivar: ' + (json && json.message ? json.message : JSON.stringify(json)));
-                }
-            }).catch(err => { alert('Error de conexión'); console.error(err); });
+        .then(async res => {
+            const json = await leerRespuestaJson(res);
+            if (json && json.status === 'ok') {
+                if (fila) fila.remove();
+                productosPorIdInventario.delete(String(id));
+                window.productosInventario = (window.productosInventario || []).filter(
+                    p => String(p.id) !== String(id)
+                );
+                try {
+                    const cacheRaw = localStorage.getItem(INVENTARIO_CACHE_KEY);
+                    if (cacheRaw) {
+                        const cache = JSON.parse(cacheRaw);
+                        Object.keys(cache.queries || {}).forEach(q => {
+                            cache.queries[q].results = (cache.queries[q].results || []).filter(
+                                r => String(r.id) !== String(id)
+                            );
+                        });
+                        localStorage.setItem(INVENTARIO_CACHE_KEY, JSON.stringify(cache));
+                    }
+                } catch (e) {}
+                try { localStorage.setItem('nuvi_product_deactivated', JSON.stringify({ id: id, ts: Date.now() })); } catch (e) {}
+                invalidarCatalogoPos();
+                actualizarAvisoStockNegativo();
+                mostrarMensajeInventario('Producto eliminado del inventario.');
+            } else {
+                alert('Error al eliminar: ' + (json && json.message ? json.message : JSON.stringify(json)));
+            }
+        }).catch(err => { alert('Error de conexión'); console.error(err); });
 }
 
 function ordenarTablaPorCampo(campo) {
