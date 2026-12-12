@@ -219,6 +219,22 @@ function renderAppHeaderStyles() {
         html.nuvi-tema-oscuro table tbody tr:hover > td { background: #253247 !important; color: #f8fafc !important; }
         html.nuvi-tema-oscuro :focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
         html.nuvi-tema-oscuro .corte-bar-track { background: #334155 !important; }
+        html.nuvi-tema-oscuro .alerta-error,
+        html.nuvi-tema-oscuro .alerta.error,
+        html.nuvi-tema-oscuro .backup-status.error,
+        html.nuvi-tema-oscuro .estado-corte.faltante { background: #450a0a !important; color: #fecaca !important; border-color: #dc2626 !important; }
+        html.nuvi-tema-oscuro .alerta-edicion,
+        html.nuvi-tema-oscuro .ejemplo,
+        html.nuvi-tema-oscuro .preparar { background: #172554 !important; color: #bfdbfe !important; border-color: #3b82f6 !important; }
+        html.nuvi-tema-oscuro .alerta.ok,
+        html.nuvi-tema-oscuro .success,
+        html.nuvi-tema-oscuro .backup-status.ok,
+        html.nuvi-tema-oscuro .estado-corte.cuadrado,
+        html.nuvi-tema-oscuro .estado-corte.sobrante { background: #052e16 !important; color: #bbf7d0 !important; border-color: #16a34a !important; }
+        html.nuvi-tema-oscuro .notice,
+        html.nuvi-tema-oscuro .warning,
+        html.nuvi-tema-oscuro .aviso,
+        html.nuvi-tema-oscuro .backup-status.warn { background: #451a03 !important; color: #fde68a !important; border-color: #d97706 !important; }
         html.nuvi-tema-oscuro [style*="background:white"],
         html.nuvi-tema-oscuro [style*="background: white"],
         html.nuvi-tema-oscuro [style*="background-color: white"],

@@ -130,6 +130,11 @@ cat > "$APACHE_CONFIG" <<APACHE
 <Directory "$APP_DIR/config">
     Require all denied
 </Directory>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css
+    AddOutputFilterByType DEFLATE application/javascript text/javascript application/x-javascript
+    AddOutputFilterByType DEFLATE application/json application/manifest+json image/svg+xml
+</IfModule>
 APACHE
 if [[ "$DISTRO" == 'fedora' ]]; then
     cat >> "$APACHE_CONFIG" <<'APACHE'
@@ -140,6 +145,7 @@ APACHE
     restorecon -R "$APP_DIR" "$APACHE_CONFIG"
     setsebool -P httpd_can_network_connect_db on
 else
+    a2enmod deflate headers >/dev/null 2>&1 || true
     a2enconf tienda-nuvi >/dev/null
 fi
 if [[ "$HTTPD_SERVICE" == 'httpd' ]]; then

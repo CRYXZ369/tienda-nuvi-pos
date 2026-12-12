@@ -112,4 +112,27 @@ if ($tamPos === false || $tamPos >= 40000) {
     exit(1);
 }
 
-echo "OK: CSRF unificado, filtro Por completar, paginación, html5-qrcode local y POS modular.\n";
+// Verificar contraste oscuro en avisos de inventario, scripts sin datos personales e instalador Windows v1.3.0.
+foreach (['html.nuvi-tema-oscuro #avisoStockNegativo', 'html.nuvi-tema-oscuro #avisoPorCompletar'] as $reglaOscura) {
+    if (strpos($invHtml, $reglaOscura) === false) {
+        fwrite(STDERR, "Falta regla de tema oscuro {$reglaOscura} en consultar_productos.php.\n");
+        exit(1);
+    }
+}
+foreach (['tools/optimizar_servidor_ubuntu.sh', 'tools/desplegar_servidor.sh'] as $scriptPublico) {
+    $contenidoScript = file_get_contents(__DIR__ . '/../' . $scriptPublico);
+    if ($contenidoScript === false
+        || stripos($contenidoScript, 'cristian') !== false
+        || strpos($contenidoScript, '192.168.1.100') !== false
+    ) {
+        fwrite(STDERR, "El script público {$scriptPublico} no debe contener datos personales o IP fija.\n");
+        exit(1);
+    }
+}
+$iss = file_get_contents(__DIR__ . '/../installer/windows/setup_POS_nuvi.iss');
+if ($iss === false || strpos($iss, 'AppVersion=1.3.0') === false) {
+    fwrite(STDERR, "installer/windows/setup_POS_nuvi.iss debe estar en AppVersion=1.3.0.\n");
+    exit(1);
+}
+
+echo "OK: CSRF unificado, filtro Por completar, paginación, html5-qrcode local, tema oscuro, instaladores y POS modular.\n";

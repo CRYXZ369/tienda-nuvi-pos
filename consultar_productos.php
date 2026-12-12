@@ -211,9 +211,9 @@ require_once("app_header.php");
             <button id="btnPorCompletar" class="btn-por-completar" type="button" aria-pressed="false">🏷️ Por completar (Venta libre)</button>
             <a class="btn-abastecimiento" href="abastecimiento.php">📥 Entradas y mermas</a>
         </div>
-        <p id="avisoStockNegativo" role="status" aria-live="polite" style="display:none; padding:12px; background:#fff7ed; color:#9a3412; border:1px solid #fdba74; border-radius:8px; font-weight:700;"></p>
-        <p id="avisoPorCompletar" role="status" aria-live="polite" style="display:none; padding:12px; background:#eff6ff; color:#1e40af; border:1px solid #93c5fd; border-radius:8px; font-weight:700;"></p>
-        <div id="mensajeInventario" role="status" style="display:none; margin:-8px 0 16px; padding:10px 12px; border-radius:8px;"></div>
+        <p id="avisoStockNegativo" class="aviso-inventario aviso-stock-negativo" role="status" aria-live="polite" style="display:none;"></p>
+        <p id="avisoPorCompletar" class="aviso-inventario aviso-por-completar" role="status" aria-live="polite" style="display:none;"></p>
+        <div id="mensajeInventario" class="aviso-inventario" role="status" style="display:none; margin:-8px 0 16px;"></div>
 
         <div class="contenedor-tabla">
             <table id="tablaInventario">
@@ -822,6 +822,22 @@ require_once("app_header.php");
         .btn-pagina { padding:8px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#ffffff; color:#0f172a; font-weight:700; cursor:pointer; }
         .btn-pagina:hover:not(:disabled) { background:#2563eb; color:#ffffff; border-color:#2563eb; }
         .btn-pagina:disabled { opacity:.45; cursor:not-allowed; }
+        .aviso-inventario { padding:12px; border-radius:8px; font-weight:700; margin:10px 0 14px; border:1px solid transparent; }
+        .aviso-stock-negativo { background:#fff7ed; color:#9a3412; border-color:#fdba74; }
+        .aviso-por-completar { background:#eff6ff; color:#1e40af; border-color:#93c5fd; }
+        .aviso-ok { background:#ecfdf5; color:#166534; border-color:#86efac; }
+        .aviso-error { background:#fef2f2; color:#b91c1c; border-color:#fca5a5; }
+        .aviso-alerta { background:#fffbeb; color:#92400e; border-color:#fcd34d; }
+        html.nuvi-tema-oscuro #avisoStockNegativo,
+        html.nuvi-tema-oscuro .aviso-stock-negativo { background:#431407 !important; color:#fed7aa !important; border-color:#ea580c !important; }
+        html.nuvi-tema-oscuro #avisoPorCompletar,
+        html.nuvi-tema-oscuro .aviso-por-completar { background:#172554 !important; color:#bfdbfe !important; border-color:#3b82f6 !important; }
+        html.nuvi-tema-oscuro #mensajeInventario.aviso-ok,
+        html.nuvi-tema-oscuro .aviso-ok { background:#052e16 !important; color:#bbf7d0 !important; border-color:#16a34a !important; }
+        html.nuvi-tema-oscuro #mensajeInventario.aviso-error,
+        html.nuvi-tema-oscuro .aviso-error { background:#450a0a !important; color:#fecaca !important; border-color:#dc2626 !important; }
+        html.nuvi-tema-oscuro #mensajeInventario.aviso-alerta,
+        html.nuvi-tema-oscuro .aviso-alerta { background:#451a03 !important; color:#fde68a !important; border-color:#d97706 !important; }
         html.nuvi-tema-oscuro .paginacion-inventario { background:#1e293b !important; border-color:#475569 !important; }
         html.nuvi-tema-oscuro .paginacion-resumen { color:#e2e8f0 !important; }
         html.nuvi-tema-oscuro .btn-pagina { background:#0f172a !important; color:#f8fafc !important; border-color:#475569 !important; }

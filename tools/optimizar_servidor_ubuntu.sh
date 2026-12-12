@@ -7,7 +7,7 @@
 # 5) Ajusta permisos y recarga Apache
 #
 # Uso en el servidor:
-#   sudo bash /var/www/html/Tienda/tools/optimizar_servidor_ubuntu.sh
+#   sudo bash tools/optimizar_servidor_ubuntu.sh [/ruta/a/Tienda]
 set -Eeuo pipefail
 
 if (( EUID != 0 )); then
@@ -15,13 +15,25 @@ if (( EUID != 0 )); then
     exit 1
 fi
 
-WEB_DIR="${1:-/var/www/html/Tienda}"
-OWNER_USER="${SUDO_USER:-cristian}"
-if ! id "$OWNER_USER" >/dev/null 2>&1; then
-    OWNER_USER="cristian"
+if [[ -n "${1:-}" ]]; then
+    WEB_DIR="$1"
+elif [[ -d /var/www/html/Tienda ]]; then
+    WEB_DIR="/var/www/html/Tienda"
+else
+    WEB_DIR="/var/www/html/tienda-nuvi"
 fi
-OWNER_HOME="$(getent passwd "$OWNER_USER" | cut -d: -f6)"
-BACKUP_DIR="/var/backups/tienda_nuvi"
+
+OWNER_USER="${NUVI_OWNER_USER:-${SUDO_USER:-}}"
+if [[ -z "$OWNER_USER" || "$OWNER_USER" == "root" ]] && [[ -d "$WEB_DIR" ]]; then
+    OWNER_USER="$(stat -c '%U' "$WEB_DIR" 2>/dev/null || echo root)"
+fi
+OWNER_USER="${OWNER_USER:-root}"
+OWNER_HOME="$(getent passwd "$OWNER_USER" | cut -d: -f6 || echo /root)"
+WEB_GROUP="www-data"
+if ! getent group "$WEB_GROUP" >/dev/null 2>&1; then
+    WEB_GROUP="apache"
+fi
+BACKUP_DIR="${NUVI_BACKUP_DIR:-/var/backups/tienda_nuvi}"
 
 echo "=== 1. Revisando carpeta RESPALDO UBUNTU fuera de Apache ==="
 if [[ -e "$WEB_DIR/RESPALDO UBUNTU" ]]; then
@@ -108,7 +120,7 @@ if [[ -f "$BACKUP_ENV" ]]; then
 fi
 
 echo "=== 5. Ajustando permisos del directorio web ==="
-chown -R "$OWNER_USER:www-data" -- "$WEB_DIR"
+chown -R "$OWNER_USER:$WEB_GROUP" -- "$WEB_DIR"
 if [[ -f "$BACKUP_ENV" ]]; then
     chown root:root -- "$BACKUP_ENV"
     chmod 600 -- "$BACKUP_ENV"

@@ -4,14 +4,19 @@
 # crea respaldo previo en el servidor y recarga Apache.
 #
 # Uso:
-#   bash tools/desplegar_servidor.sh
+#   NUVI_SERVER=usuario@ip bash tools/desplegar_servidor.sh
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
-SERVER="${NUVI_SERVER:-cristian@192.168.1.100}"
+SERVER="${1:-${NUVI_SERVER:-}}"
+if [[ -z "$SERVER" ]]; then
+    echo "Uso: NUVI_SERVER=usuario@ip bash tools/desplegar_servidor.sh" >&2
+    exit 1
+fi
 SSH_PORT="${NUVI_SSH_PORT:-9999}"
-REMOTE_DIR="${NUVI_REMOTE_DIR:-/var/www/html/Tienda}"
+REMOTE_DIR="${NUVI_REMOTE_DIR:-/var/www/html/tienda-nuvi}"
+REMOTE_USER="${NUVI_REMOTE_USER:-${SERVER%@*}}"
 ARCHIVE="/tmp/nuvi_deploy_$(date +%Y%m%d_%H%M%S).tgz"
 
 cleanup() {
@@ -72,6 +77,6 @@ ssh -p "$SSH_PORT" -t "$SERVER" "set -e; \
     tar -czf ~/backup_tienda_previo.tgz --exclude='.git' --exclude='RESPALDO UBUNTU' --exclude='backups' .; \
     tar -xzf ~/nuvi_deploy.tgz -C '$REMOTE_DIR'; \
     rm -f ~/nuvi_deploy.tgz; \
-    sudo chown -R cristian:www-data '$REMOTE_DIR'; \
+    sudo chown -R '$REMOTE_USER':www-data '$REMOTE_DIR'; \
     sudo systemctl reload apache2; \
     echo '✓ Despliegue aplicado en $REMOTE_DIR.'"

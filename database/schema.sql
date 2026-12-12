@@ -14,7 +14,7 @@ CREATE TABLE `usuarios` (
 
 CREATE TABLE `productos` (
   `id` bigint NOT NULL AUTO_INCREMENT,
-  `codigo_barras` varchar(20) NOT NULL,
+  `codigo_barras` varchar(80) NOT NULL,
   `nombre` varchar(100) NOT NULL,
   `marca` varchar(100) DEFAULT NULL,
   `unidad_medida` varchar(10) DEFAULT 'pza',

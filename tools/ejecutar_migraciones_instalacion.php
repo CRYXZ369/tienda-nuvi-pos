@@ -43,5 +43,32 @@ foreach ($migraciones as $migracion) {
     fwrite(STDOUT, "OK {$migracion}\n");
 }
 
+require_once 'conexion.php';
+if (isset($conexion) && $conexion instanceof mysqli) {
+    $tablasExtra = [
+        "CREATE TABLE IF NOT EXISTS proveedor_agenda (
+            id_proveedor INT UNSIGNED NOT NULL PRIMARY KEY,
+            dias_preventa VARCHAR(13) NOT NULL DEFAULT '',
+            dias_entrega VARCHAR(13) NOT NULL DEFAULT ''
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS proveedor_productos (
+            id_proveedor INT UNSIGNED NOT NULL,
+            id_producto BIGINT NOT NULL,
+            unidades_paquete DECIMAL(12,3) DEFAULT NULL,
+            PRIMARY KEY (id_proveedor, id_producto),
+            KEY idx_proveedor_productos_producto (id_producto)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    ];
+    foreach ($tablasExtra as $sqlTabla) {
+        if (!mysqli_query($conexion, $sqlTabla)) {
+            fwrite(STDERR, 'No se pudo preparar tabla auxiliar: ' . mysqli_error($conexion) . "\n");
+            $_SESSION = [];
+            session_destroy();
+            exit(1);
+        }
+    }
+    fwrite(STDOUT, "OK proveedor_agenda/proveedor_productos\n");
+}
+
 $_SESSION = [];
 session_destroy();

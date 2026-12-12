@@ -19,6 +19,7 @@ fi
 
 tar -C "$origen" \
     --exclude='./.git' \
+    --exclude='./.github' \
     --exclude='./dist' \
     --exclude='./backups' \
     --exclude='./logs' \

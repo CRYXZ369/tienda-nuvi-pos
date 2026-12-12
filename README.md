@@ -10,13 +10,18 @@ administrativas en una aplicación web que funciona en computadora o tablet.
 
 ### Lo esencial, a la mano
 
-- **Cobro ágil:** lector de códigos, búsqueda, venta a granel por importe o
-  peso, teclado táctil y pagos en efectivo, tarjeta, transferencia o mixtos.
-- **Para la tienda real:** inventario, precios, existencias negativas visibles,
-  libreta de fiados, cortes de caja y reportes.
-- **Cuando falla la conexión:** caja de emergencia preparada previamente en la
-  tablet, ventas pendientes y sincronización al regresar el servidor.
-- **Para administración:** bitácora, diagnóstico de errores, compras y mermas.
+- **Cobro ágil:** lector de códigos (físico o cámara local sin depender de Internet), búsqueda inteligente, **Venta libre** (crea productos nuevos al vuelo sin frenar la fila), venta a granel por importe o peso, botones rápidos de método de pago e importes, y teclado táctil.
+- **Para la tienda real:** inventario paginado con edición inline, filtro **Por completar (Venta libre)**, productos críticos, existencias negativas visibles, libreta de fiados, cortes de caja y estadísticas locales sin librerías externas.
+- **Cuando falla la conexión:** caja de emergencia preparada previamente en la tablet, ventas pendientes y sincronización al regresar el servidor.
+- **Para administración:** bitácora, diagnóstico de errores, compras, pedidos a proveedor, mermas, tema oscuro de alto contraste y respaldo automático verificado.
+
+## Descarga rápida según tu dispositivo
+
+| Dispositivo / Sistema | Qué descargar o ejecutar | Notas |
+| --- | --- | --- |
+| **Windows (PC / Caja)** | [`setup_POS_nuvi.exe`](https://github.com/CRYXZ369/tienda-nuvi-pos/releases/latest) | Requiere tener XAMPP instalado en `C:\xampp` con Apache y MySQL iniciados. |
+| **Linux (Ubuntu / Debian / Fedora)** | [`tienda-nuvi-linux.tar.gz`](https://github.com/CRYXZ369/tienda-nuvi-pos/releases/latest) | Descomprimir y correr `sudo bash install.sh` (instala Apache, PHP, MariaDB y gzip). |
+| **Tablets / Celulares (Android / iPad)** | Abrir la IP/HTTPS del servidor e **Instalar app** | Funciona como PWA con caché local, escáner con cámara local y caja de emergencia. |
 
 Desarrollado con PHP, JavaScript y MySQL/MariaDB. El proyecto es de código
 abierto y busca evolucionar sin perder de vista la facilidad de uso.
@@ -44,34 +49,29 @@ sin esa migración, el acceso habitual con contraseña sigue funcionando.
 
 ## Instalación en Linux
 
-En Fedora, Debian o Ubuntu, clona o descarga el repositorio y ejecuta:
+En Fedora, Debian o Ubuntu, descarga `tienda-nuvi-linux.tar.gz` desde [Releases](https://github.com/CRYXZ369/tienda-nuvi-pos/releases/latest) (o clona el repositorio) y ejecuta:
+
+```bash
+tar -xzf tienda-nuvi-linux.tar.gz && cd tienda-nuvi-linux
+sudo bash install.sh
+```
+
+Si clonaste directamente el repositorio:
 
 ```bash
 sudo bash install.sh
 ```
 
-El instalador prepara Apache, PHP y MariaDB, crea una base de datos y un usuario
-SQL exclusivos, pide los datos del administrador y aplica las migraciones. No
-sobrescribe una carpeta de aplicación con contenido ni una base ya existente.
+El instalador prepara Apache (con compresión gzip `mod_deflate`), PHP y MariaDB, crea una base de datos y un usuario SQL exclusivos, pide los datos del administrador y aplica todas las migraciones. No sobrescribe una carpeta de aplicación con contenido ni una base ya existente.
 La contraseña del administrador debe tener al menos 12 caracteres.
 La copia de instalación omite configuraciones locales conocidas, respaldos y
 registros; revisa también que tu paquete no contenga otros archivos privados.
 
 ## Instalación en Windows
 
-Actualmente se requiere XAMPP instalado en `C:\xampp`, con Apache y MySQL/MariaDB
-iniciados; el instalador **no instala XAMPP automáticamente**. El instalador Windows se compila desde
-`installer/windows/setup_POS_nuvi.iss` con Inno Setup 6; el script
-`installer/windows/install_windows.ps1` configura la base y solicita el
-administrador. Si falta XAMPP en esa ruta, el instalador se detiene antes de
-copiar archivos. Si falla la configuración, informa que la instalación no está
-lista: revisa los mensajes, la carpeta y la base antes de volver a intentarlo,
-ya que puede haber archivos o una base parcialmente creados.
-GitHub Actions puede compilarlo al publicar una etiqueta `v*`.
+Descarga [`setup_POS_nuvi.exe`](https://github.com/CRYXZ369/tienda-nuvi-pos/releases/latest) y ejecútalo como administrador. Actualmente requiere XAMPP instalado en `C:\xampp`, con Apache y MySQL/MariaDB iniciados; el instalador **no instala XAMPP automáticamente**. El instalador Windows se compila desde `installer/windows/setup_POS_nuvi.iss` con Inno Setup 6; el script `installer/windows/install_windows.ps1` configura la base, aplica todas las migraciones y solicita el administrador. Si falta XAMPP en esa ruta, el instalador se detiene antes de copiar archivos. Si falla la configuración, informa que la instalación no está lista: revisa los mensajes, la carpeta y la base antes de volver a intentarlo, ya que puede haber archivos o una base parcialmente creados.
 
-Al publicar una etiqueta `v*`, GitHub Actions compila el instalador y lo adjunta
-a la Release de esa versión. También puedes compilarlo localmente con
-`installer/windows/build.ps1`; el código fuente está en `installer/windows/`.
+Al publicar una etiqueta `v*` (por ejemplo `v1.3.0`), GitHub Actions ejecuta las pruebas, compila `setup_POS_nuvi.exe` y `tienda-nuvi-linux.tar.gz` y los adjunta automáticamente a la Release de esa versión. También puedes compilar el ejecutable de Windows localmente con `installer/windows/build.ps1`; el código fuente está en `installer/windows/`.
 
 No subas `config/local.php`, respaldos, registros, credenciales ni datos de
 clientes o ventas. Los archivos de configuración local están excluidos por

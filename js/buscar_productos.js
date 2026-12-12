@@ -284,10 +284,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const mensaje = document.getElementById('mensajeInventario');
             if (mensaje) {
                 mensaje.textContent = 'Este código ya está registrado. Se muestra el producto existente para que puedas revisarlo o editarlo.';
+                mensaje.className = 'aviso-inventario aviso-alerta';
+                mensaje.style.background = '';
+                mensaje.style.border = '';
+                mensaje.style.color = '';
                 mensaje.style.display = 'block';
-                mensaje.style.background = '#fffbeb';
-                mensaje.style.border = '1px solid #fcd34d';
-                mensaje.style.color = '#92400e';
             }
         }
     }
@@ -938,14 +939,13 @@ let editorCodigoBarrasActivo = null;
 function mostrarMensajeInventario(texto, tipo = 'ok') {
     const mensaje = document.getElementById('mensajeInventario');
     if (!mensaje) return;
-    const colores = tipo === 'error'
-        ? { fondo: '#fef2f2', borde: '#fca5a5', texto: '#b91c1c' }
-        : { fondo: '#ecfdf5', borde: '#86efac', texto: '#166534' };
+    const clase = tipo === 'error' ? 'aviso-error' : (tipo === 'alerta' ? 'aviso-alerta' : 'aviso-ok');
     mensaje.textContent = texto;
+    mensaje.className = `aviso-inventario ${clase}`;
+    mensaje.style.background = '';
+    mensaje.style.border = '';
+    mensaje.style.color = '';
     mensaje.style.display = 'block';
-    mensaje.style.background = colores.fondo;
-    mensaje.style.border = `1px solid ${colores.borde}`;
-    mensaje.style.color = colores.texto;
 }
 
 function cerrarEditorCodigoBarras() {

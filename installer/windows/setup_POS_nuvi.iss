@@ -3,7 +3,7 @@
 [Setup]
 AppId={{A581AF09-111C-4EB2-9538-02C42293DA02}
 AppName=Tienda Nuvi POS
-AppVersion=1.2.0
+AppVersion=1.3.0
 AppPublisher=Tienda Nuvi
 DefaultDirName=C:\xampp\htdocs\tienda-nuvi
 DisableDirPage=yes
@@ -17,7 +17,7 @@ WizardStyle=modern
 LicenseFile={#SourceRoot}LICENSE
 
 [Files]
-Source: "{#SourceRoot}*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".git\*,dist\*,backups\*,logs\*,releases\*,recursos\*,RESPALDO UBUNTU\*,documentacion\historico\backup_innecesarios_2026-04-22\*,config\local.php,config\backup.local.env,config\ticket.local.php,.env*,tienda_nuvi.backup.sql"
+Source: "{#SourceRoot}*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".git\*,.github\*,dist\*,backups\*,logs\*,releases\*,recursos\*,RESPALDO UBUNTU\*,documentacion\historico\backup_innecesarios_2026-04-22\*,config\local.php,config\backup.local.env,config\ticket.local.php,.env*,tienda_nuvi.backup.sql"
 
 [Code]
 var
