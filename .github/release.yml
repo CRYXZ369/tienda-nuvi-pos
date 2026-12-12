@@ -1,0 +1,17 @@
+changelog:
+  categories:
+    - title: 🚀 Nuevas funciones
+      labels:
+        - feature
+        - enhancement
+    - title: 🐛 Correcciones
+      labels:
+        - bug
+        - fix
+    - title: 📦 Instaladores y documentación
+      labels:
+        - documentation
+        - installer
+    - title: 🔧 Otros cambios
+      labels:
+        - "*"

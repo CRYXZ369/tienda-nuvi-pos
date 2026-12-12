@@ -130,8 +130,24 @@ foreach (['tools/optimizar_servidor_ubuntu.sh', 'tools/desplegar_servidor.sh'] a
     }
 }
 $iss = file_get_contents(__DIR__ . '/../installer/windows/setup_POS_nuvi.iss');
-if ($iss === false || strpos($iss, 'AppVersion=1.3.0') === false) {
-    fwrite(STDERR, "installer/windows/setup_POS_nuvi.iss debe estar en AppVersion=1.3.0.\n");
+if ($iss === false || preg_match('/^AppVersion=\d+\.\d+\.\d+/m', $iss) !== 1) {
+    fwrite(STDERR, "installer/windows/setup_POS_nuvi.iss debe definir AppVersion semver.\n");
+    exit(1);
+}
+
+$readme = file_get_contents(__DIR__ . '/../README.md');
+foreach ([
+    'releases/latest/download/setup_POS_nuvi.exe',
+    'releases/latest/download/tienda-nuvi-linux.tar.gz',
+    'documentacion/INSTALACION_RAPIDA.md',
+] as $enlaceEsperado) {
+    if ($readme === false || strpos($readme, $enlaceEsperado) === false) {
+        fwrite(STDERR, "README.md debe enlazar a {$enlaceEsperado}.\n");
+        exit(1);
+    }
+}
+if (!is_file(__DIR__ . '/../documentacion/INSTALACION_RAPIDA.md') || !is_file(__DIR__ . '/../.github/release.yml')) {
+    fwrite(STDERR, "Faltan documentacion/INSTALACION_RAPIDA.md o .github/release.yml.\n");
     exit(1);
 }
 

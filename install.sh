@@ -155,7 +155,23 @@ else
 fi
 systemctl reload "$HTTPD_SERVICE"
 
-printf '\nInstalación terminada. Abre: http://localhost/tienda-nuvi/login.php\n'
-printf 'Usuario administrador: %s\n' "$ADMIN_USUARIO"
+IP_LOCAL="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+printf '\n============================================================\n'
+printf '  Instalación de Tienda Nuvi POS completada\n'
+printf '============================================================\n'
+printf '  Acceso local   : http://localhost/tienda-nuvi/login.php\n'
+if [[ -n "$IP_LOCAL" ]]; then
+    printf '  Red local (WiFi): http://%s/tienda-nuvi/login.php\n' "$IP_LOCAL"
+fi
+printf '  Usuario admin  : %s\n' "$ADMIN_USUARIO"
+printf '  Carpeta web    : %s\n' "$APP_DIR"
+printf '  Base de datos  : %s\n' "$DB_NAME"
+printf '------------------------------------------------------------\n'
+printf '  Recomendado después de entrar:\n'
+printf '  1) Activar HTTPS local (PWA/cámara en tablets):\n'
+printf '     sudo bash %s/tools/instalar_https_local_nuvi.sh\n' "$APP_DIR"
+printf '  2) Activar respaldo automático diario:\n'
+printf '     sudo bash %s/tools/instalar_respaldo_local.sh\n' "$APP_DIR"
+printf '============================================================\n'
 printf 'La contraseña no se guarda en texto claro; consérvala en un gestor seguro.\n'
 unset DB_PASSWORD

@@ -193,6 +193,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          body: |
+            ## Descarga rápida de esta versión
+
+            | Sistema / Dispositivo | Archivo | Cómo instalar |
+            | :--- | :--- | :--- |
+            | **🪟 Windows (XAMPP en `C:\xampp`)** | `setup_POS_nuvi.exe` | Ejecutar como administrador tras iniciar Apache y MySQL en XAMPP. |
+            | **🐧 Linux (Ubuntu / Debian / Fedora)** | `tienda-nuvi-linux.tar.gz` | Descomprimir y correr `sudo bash install.sh`. |
+            | **📱 Tablets y celulares** | PWA desde navegador | Entrar a la IP del servidor y pulsar **📲 Instalar**. |
+
+            ### Instalación rápida en Linux (1 comando)
+            ```bash
+            curl -fsSL https://github.com/CRYXZ369/tienda-nuvi-pos/releases/latest/download/tienda-nuvi-linux.tar.gz -o /tmp/nuvi.tar.gz && tar -xzf /tmp/nuvi.tar.gz -C /tmp && sudo bash /tmp/tienda-nuvi-linux/install.sh
+            ```
           files: |
             release-assets/setup_POS_nuvi/setup_POS_nuvi.exe
             release-assets/tienda-nuvi-linux/tienda-nuvi-linux.tar.gz

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [string]$AppRoot
 )
@@ -33,6 +33,13 @@ try {
     if (Test-Path (Join-Path $AppRoot 'config\local.php')) {
         throw 'Ya existe config\local.php. No se modificó la instalación existente.'
     }
+
+    Write-Host ''
+    Write-Host '============================================================'
+    Write-Host '  Configuración inicial de Tienda Nuvi POS (Windows)'
+    Write-Host '============================================================'
+    Write-Host "  Carpeta destino: $AppRoot"
+    Write-Host ''
 
     $adminName = Read-Host 'Nombre del administrador'
     $adminLastName = Read-Host 'Apellidos del administrador'
@@ -111,8 +118,15 @@ try {
     Invoke-NuviPhp 'crear_admin_inicial.php'
     Invoke-NuviPhp 'ejecutar_migraciones_instalacion.php'
 
-    Write-Host "Instalación terminada. Abre http://localhost/tienda-nuvi/login.php"
-    Write-Host "Usuario administrador: $adminUser"
+    Write-Host ''
+    Write-Host '============================================================'
+    Write-Host '  Instalación de Tienda Nuvi POS completada'
+    Write-Host '============================================================'
+    Write-Host '  Acceso web     : http://localhost/tienda-nuvi/login.php'
+    Write-Host "  Usuario admin  : $adminUser"
+    Write-Host "  Base de datos  : $database"
+    Write-Host '  Recuerda mantener Apache y MySQL iniciados en XAMPP.'
+    Write-Host '============================================================'
     Start-Process 'http://localhost/tienda-nuvi/login.php'
 } catch {
     Write-Error $_
