@@ -92,6 +92,15 @@ if (!function_exists('nuviEsquemaPosScores') || !function_exists('nuviRepararTab
     fwrite(STDERR, "Faltan helpers en pos_scores_utils.php.\n");
     exit(1);
 }
+$posScoresUtils = file_get_contents(__DIR__ . '/../pos_scores_utils.php');
+if ($posScoresUtils === false
+    || strpos($posScoresUtils, 'user_id') === false
+    || strpos($posScoresUtils, 'product_key') === false
+    || strpos($posScoresUtils, 'p1.id < p2.id') !== false
+) {
+    fwrite(STDERR, "pos_scores_utils.php debe migrar user_id/product_key sin asumir columna id previa.\n");
+    exit(1);
+}
 $qrcodePath = __DIR__ . '/../js/html5-qrcode.min.js';
 if (!is_file($qrcodePath) || filesize($qrcodePath) < 100000) {
     fwrite(STDERR, "Falta js/html5-qrcode.min.js válido.\n");
