@@ -49,18 +49,30 @@ try {
 
             // Limpia referencias auxiliares sin tocar detalle_ventas, compra_detalles ni movimientos_inventario.
             foreach ([
-                ['pos_scores', 'producto_id'],
-                ['proveedor_productos', 'id_producto'],
-                ['lotes_inventario', 'id_producto'],
-            ] as [$tablaAux, $colAux]) {
-                $resTabla = mysqli_query($conexion, "SHOW TABLES LIKE '{$tablaAux}'");
-                if ($resTabla instanceof mysqli_result && mysqli_num_rows($resTabla) > 0) {
-                    $stmtAux = mysqli_prepare($conexion, "DELETE FROM `{$tablaAux}` WHERE `{$colAux}` = ?");
-                    if ($stmtAux) {
-                        mysqli_stmt_bind_param($stmtAux, 'i', $id);
-                        mysqli_stmt_execute($stmtAux);
-                        mysqli_stmt_close($stmtAux);
+                ['pos_scores', ['producto_id', 'id_producto']],
+                ['proveedor_productos', ['id_producto']],
+                ['lotes_inventario', ['id_producto']],
+            ] as [$tablaAux, $colsAux]) {
+                try {
+                    $resTabla = mysqli_query($conexion, "SHOW TABLES LIKE '{$tablaAux}'");
+                    if (!($resTabla instanceof mysqli_result) || mysqli_num_rows($resTabla) === 0) {
+                        continue;
                     }
+                    foreach ($colsAux as $colAux) {
+                        $resCol = mysqli_query($conexion, "SHOW COLUMNS FROM `{$tablaAux}` LIKE '{$colAux}'");
+                        if (!($resCol instanceof mysqli_result) || mysqli_num_rows($resCol) === 0) {
+                            continue;
+                        }
+                        $stmtAux = mysqli_prepare($conexion, "DELETE FROM `{$tablaAux}` WHERE `{$colAux}` = ?");
+                        if ($stmtAux) {
+                            mysqli_stmt_bind_param($stmtAux, 'i', $id);
+                            mysqli_stmt_execute($stmtAux);
+                            mysqli_stmt_close($stmtAux);
+                        }
+                        break;
+                    }
+                } catch (Throwable $errorAux) {
+                    error_log("actualizar_inventario.php limpieza {$tablaAux}: " . $errorAux->getMessage());
                 }
             }
 
