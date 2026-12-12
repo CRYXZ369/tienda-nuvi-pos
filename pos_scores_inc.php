@@ -4,6 +4,7 @@ require_once('auth.php');
 require_once('csrf_utils.php');
 nuviRequerirCsrf();
 require_once('conexion.php');
+require_once('pos_scores_utils.php');
 
 $id_usuario = intval($_SESSION['id_usuario'] ?? 0);
 if ($id_usuario <= 0) {
@@ -15,13 +16,17 @@ $payload = json_decode(file_get_contents('php://input'), true);
 $productos = is_array($payload['productos'] ?? null) ? $payload['productos'] : [];
 
 try {
-    $tabla = mysqli_query($conexion, "SHOW TABLES LIKE 'pos_scores'");
-    if (!$tabla || mysqli_num_rows($tabla) === 0) {
+    $esquema = nuviEsquemaPosScores($conexion);
+    if (!$esquema) {
         echo json_encode(['success' => true, 'pending_migration' => true]);
         exit;
     }
 
-    $sql = "INSERT INTO pos_scores (id_usuario, producto_id, score) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE score = score + VALUES(score)";
+    $colUsuario = $esquema['usuario'];
+    $colProducto = $esquema['producto'];
+    $colScore = $esquema['score'];
+
+    $sql = "INSERT INTO pos_scores (`{$colUsuario}`, `{$colProducto}`, `{$colScore}`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `{$colScore}` = `{$colScore}` + VALUES(`{$colScore}`)";
     $stmt = mysqli_prepare($conexion, $sql);
     if (!$stmt) {
         throw new RuntimeException(mysqli_error($conexion));

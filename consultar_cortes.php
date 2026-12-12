@@ -1140,6 +1140,8 @@ function renderMetodosSvg() {
     wrap.appendChild(legend);
 }
 
+const NUVI_CSRF_TOKEN = <?php echo json_encode(nuviTokenCsrf()); ?>;
+
 function guardarCambioCorte(elemento, columna) {
     const idCorte = elemento.parentElement.getAttribute('data-id');
     const nuevoValor = elemento.innerText.trim();
@@ -1148,7 +1150,11 @@ function guardarCambioCorte(elemento, columna) {
     datos.append('columna', columna);
     datos.append('valor', nuevoValor);
 
-    fetch('actualizar_corte.php', { method: 'POST', body: datos })
+    fetch('actualizar_corte.php', {
+        method: 'POST',
+        headers: { 'X-Nuvi-CSRF': NUVI_CSRF_TOKEN },
+        body: datos
+    })
     .then(res => res.json())
     .then(res => {
         if (res.success) {

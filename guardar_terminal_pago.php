@@ -2,6 +2,8 @@
 header('Content-Type: application/json; charset=utf-8');
 require_once('auth.php');
 tienePermiso(['admin']);
+require_once('csrf_utils.php');
+nuviRequerirCsrf();
 require_once('conexion.php');
 require_once('comisiones_terminal.php');
 require_once('auditoria_utils.php');

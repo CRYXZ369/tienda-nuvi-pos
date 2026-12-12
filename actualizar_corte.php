@@ -2,6 +2,8 @@
 /** Edición controlada de un corte histórico. */
 header('Content-Type: application/json; charset=utf-8');
 require_once('auth.php');
+require_once('csrf_utils.php');
+nuviRequerirCsrf();
 require_once('conexion.php');
 require_once('auditoria_utils.php');
 

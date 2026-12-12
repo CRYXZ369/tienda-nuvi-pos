@@ -8,12 +8,14 @@ function renderNuviPwaHead() {
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" sizes="192x192" href="assets/nuvi-pwa-192.png">
     <link rel="apple-touch-icon" href="assets/nuvi-pwa-192.png">
-    <script defer src="js/nuvi-pwa.js?v=23"></script>';
-    if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['id_usuario'])) {
+    <script defer src="js/nuvi-pwa.js?v=24"></script>';
+    if (!empty($_SESSION['id_usuario']) && (session_status() === PHP_SESSION_ACTIVE || !empty($_SESSION['nuvi_csrf_token']))) {
         require_once __DIR__ . '/csrf_utils.php';
+        $csrfEscapado = htmlspecialchars(nuviTokenCsrf(), ENT_QUOTES, 'UTF-8');
+        echo '<meta name="nuvi-csrf" content="' . $csrfEscapado . '">';
         echo '<script src="js/registro-errores.js?v=2" data-usuario="'
             . (int) $_SESSION['id_usuario'] . '" data-csrf="'
-            . htmlspecialchars(nuviTokenCsrf(), ENT_QUOTES, 'UTF-8') . '"></script>';
+            . $csrfEscapado . '"></script>';
     }
 }
 

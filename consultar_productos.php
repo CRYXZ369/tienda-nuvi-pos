@@ -2,6 +2,8 @@
 // Incluimos la protección de sesión y permisos
 include("auth.php");
 tienePermiso(['admin', 'supervisor']);
+require_once("csrf_utils.php");
+nuviTokenCsrf();
 include("conexion.php");
 require_once("app_header.php");
 ?>
@@ -206,9 +208,11 @@ require_once("app_header.php");
             <button id="btnRefrescarCache" class="btn-refrescar" title="Limpiar cache local y refrescar búsqueda">Refrescar cache</button>
             <button id="btnVerCriticos" class="btn-criticos" type="button">🔥 Productos Críticos</button>
             <button id="btnStockNegativo" class="btn-criticos" type="button" aria-pressed="false">Ver existencias negativas</button>
+            <button id="btnPorCompletar" class="btn-por-completar" type="button" aria-pressed="false">🏷️ Por completar (Venta libre)</button>
             <a class="btn-abastecimiento" href="abastecimiento.php">📥 Entradas y mermas</a>
         </div>
         <p id="avisoStockNegativo" role="status" aria-live="polite" style="display:none; padding:12px; background:#fff7ed; color:#9a3412; border:1px solid #fdba74; border-radius:8px; font-weight:700;"></p>
+        <p id="avisoPorCompletar" role="status" aria-live="polite" style="display:none; padding:12px; background:#eff6ff; color:#1e40af; border:1px solid #93c5fd; border-radius:8px; font-weight:700;"></p>
         <div id="mensajeInventario" role="status" style="display:none; margin:-8px 0 16px; padding:10px 12px; border-radius:8px;"></div>
 
         <div class="contenedor-tabla">
@@ -231,6 +235,7 @@ require_once("app_header.php");
                 </tbody>
             </table>
         </div>
+        <div id="paginacionInventario" class="paginacion-inventario" aria-label="Paginación de inventario" style="display:none;"></div>
     </div>
 
     <div id="modalCriticos" class="modal-backdrop" onclick="if(event.target.id==='modalCriticos'){cerrarModalCriticos();}">
@@ -328,8 +333,10 @@ require_once("app_header.php");
             datos.append('columna', columna);
             datos.append('valor', nuevoValor);
 
+            const csrfToken = document.querySelector('meta[name="nuvi-csrf"]')?.content || document.querySelector('script[data-csrf]')?.dataset?.csrf || '';
             fetch('actualizar_inventario.php', {
                     method: 'POST',
+                    headers: csrfToken ? { 'X-Nuvi-CSRF': csrfToken } : undefined,
                     body: datos
                 })
                 .then(async res => {
@@ -594,9 +601,12 @@ require_once("app_header.php");
                 boton.textContent = 'Enviando…';
             }
             try {
+                const csrfToken = document.querySelector('meta[name="nuvi-csrf"]')?.content || document.querySelector('script[data-csrf]')?.dataset?.csrf || '';
+                const headers = {'Content-Type': 'application/json', 'Accept': 'application/json'};
+                if (csrfToken) headers['X-Nuvi-CSRF'] = csrfToken;
                 const respuesta = await fetch('imprimir_lista_surtido.php', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+                    headers,
                     body: JSON.stringify({
                         lineas,
                         dias_entrega: configuracionSurtidoCriticos.diasEntrega,
@@ -800,8 +810,22 @@ require_once("app_header.php");
         .btn-refrescar:hover { opacity:0.95 }
         .btn-criticos { background:#dc2626;color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:700 }
         .btn-criticos:hover { opacity:0.95 }
+        .btn-criticos[aria-pressed="true"] { background:#7f1d1d; box-shadow:0 0 0 3px rgba(220,38,38,.25); }
+        .btn-por-completar { background:#6d28d9;color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:700 }
+        .btn-por-completar:hover { background:#5b21b6; }
+        .btn-por-completar[aria-pressed="true"] { background:#1d4ed8; box-shadow:0 0 0 3px rgba(37,99,235,.28); }
         .btn-abastecimiento { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; background:#0f766e; color:#fff; border:1px solid #0f766e; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:700; }
         .btn-abastecimiento:hover { background:#115e59; border-color:#115e59; }
+        .paginacion-inventario { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:16px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; }
+        .paginacion-resumen { font-size:.9rem; font-weight:700; color:#334155; }
+        .paginacion-controles { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+        .btn-pagina { padding:8px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#ffffff; color:#0f172a; font-weight:700; cursor:pointer; }
+        .btn-pagina:hover:not(:disabled) { background:#2563eb; color:#ffffff; border-color:#2563eb; }
+        .btn-pagina:disabled { opacity:.45; cursor:not-allowed; }
+        html.nuvi-tema-oscuro .paginacion-inventario { background:#1e293b !important; border-color:#475569 !important; }
+        html.nuvi-tema-oscuro .paginacion-resumen { color:#e2e8f0 !important; }
+        html.nuvi-tema-oscuro .btn-pagina { background:#0f172a !important; color:#f8fafc !important; border-color:#475569 !important; }
+        html.nuvi-tema-oscuro .btn-pagina:hover:not(:disabled) { background:#2563eb !important; border-color:#60a5fa !important; }
 
         .modal-backdrop { position:fixed; inset:0; background:rgba(15, 23, 42, 0.55); display:none; align-items:center; justify-content:center; z-index:10000; padding:16px; }
         .modal-box { width:min(980px, 100%); max-height:86vh; overflow:hidden; background:#fff; border-radius:14px; box-shadow:0 22px 50px rgba(15, 23, 42, 0.35); display:flex; flex-direction:column; }

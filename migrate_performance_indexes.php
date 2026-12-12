@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 require_once('auth.php');
 tienePermiso(['admin']);
 require_once("conexion.php");
+require_once("pos_scores_utils.php");
 
 if (!isset($conexion) || !($conexion instanceof mysqli)) {
     echo json_encode(["success" => false, "error" => "Sin conexión a base de datos"]);
@@ -46,6 +47,10 @@ try {
         } else {
             $changes[] = "✓ Índice ya existe: {$idx['name']}";
         }
+    }
+
+    foreach (nuviRepararTablaPosScores($conexion) as $cambioPosScores) {
+        $changes[] = $cambioPosScores;
     }
 
     echo json_encode([

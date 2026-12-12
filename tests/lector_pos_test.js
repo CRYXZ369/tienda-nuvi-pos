@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(process.argv[2] || require('node:path').join(__dirname, '../punto_de_venta.php'), 'utf8');
+const source = fs.readFileSync(process.argv[2] || require('node:path').join(__dirname, '../js/pos-app.js'), 'utf8');
 function fragmento(desde, hasta) {
     const inicio = source.indexOf(desde);
     const fin = source.indexOf(hasta, inicio);

@@ -292,6 +292,9 @@ if (!$es_edicion) {
     <?php renderAppHeader('corte', true); ?>
 
     <div style="max-width: 900px; margin: auto;">
+        <?php if (($_GET['estado'] ?? '') === 'error_csrf'): ?>
+            <div class="alerta-error" role="alert">La sesión cambió o la página expiró. Recarga esta pantalla y vuelve a guardar el corte.</div>
+        <?php endif; ?>
         <?php if (($_GET['estado'] ?? '') === 'error_guardar'): ?>
             <div class="alerta-error" role="alert">No se guardó el corte. Revisa los importes obligatorios y vuelve a intentarlo; dejar “Inyección de dinero” vacío ahora equivale a $0.</div>
         <?php endif; ?>
@@ -352,6 +355,7 @@ if (!$es_edicion) {
 
 
         <form action="guardar_corte.php" method="POST">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(nuviTokenCsrf(), ENT_QUOTES, 'UTF-8'); ?>">
             <?php if ($es_edicion): ?> <input type="hidden" name="id_corte" value="<?php echo $id_editar; ?>"> <?php endif; ?>
             <input type="hidden" name="fecha_corte" value="<?php echo htmlspecialchars($fechaOperativa); ?>">
 

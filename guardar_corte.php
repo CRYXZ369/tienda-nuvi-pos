@@ -1,5 +1,6 @@
 <?php
 require_once('auth.php');
+require_once('csrf_utils.php');
 require_once('conexion.php');
 require_once('auditoria_utils.php');
 require_once('fecha_corte_utils.php');
@@ -8,6 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($conexion) || !($conexion in
     header('Location: corte_caja.php?estado=error');
     exit;
 }
+nuviRequerirCsrfFormulario('corte_caja.php?estado=error_csrf');
 
 function montoCorte($valor, string $campo, bool $permitirVacio = false): float
 {

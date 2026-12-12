@@ -1,0 +1,292 @@
+/* Ajustes específicos del POS: hay varias tarjetas y modales
+   heredados con estilos en línea que requieren contraste propio. */
+html.nuvi-tema-oscuro .contenedor,
+html.nuvi-tema-oscuro .table-wrapper,
+html.nuvi-tema-oscuro .total-container,
+html.nuvi-tema-oscuro #sugerenciasBusqueda,
+html.nuvi-tema-oscuro #resultados-busqueda,
+html.nuvi-tema-oscuro #panel-granel,
+html.nuvi-tema-oscuro #detalleCliente,
+html.nuvi-tema-oscuro #formNuevoCliente,
+html.nuvi-tema-oscuro #comision-tarjeta-info,
+html.nuvi-tema-oscuro #offlineQueuePanel,
+html.nuvi-tema-oscuro #offlineQueueList,
+html.nuvi-tema-oscuro .contenedor [style*="background:white"],
+html.nuvi-tema-oscuro .contenedor [style*="background: white"],
+html.nuvi-tema-oscuro .contenedor [style*="background:#f8fafc"],
+html.nuvi-tema-oscuro .contenedor [style*="background: #f8fafc"],
+html.nuvi-tema-oscuro .contenedor [style*="background: #e9ecef"],
+html.nuvi-tema-oscuro .contenedor [style*="background:#eff6ff"],
+html.nuvi-tema-oscuro .contenedor [style*="background-color: #f0fdf4"],
+html.nuvi-tema-oscuro .contenedor [style*="background: #fff3cd"] {
+    background: #172033 !important;
+    color: #e2e8f0 !important;
+    border-color: #334155 !important;
+}
+
+html.nuvi-tema-oscuro .contenedor td,
+html.nuvi-tema-oscuro .contenedor tr:hover td,
+html.nuvi-tema-oscuro .contenedor [style*="color: #1e293b"],
+html.nuvi-tema-oscuro .contenedor [style*="color: #334155"],
+html.nuvi-tema-oscuro .contenedor [style*="color: #0f172a"],
+html.nuvi-tema-oscuro .contenedor [style*="color: #475569"],
+html.nuvi-tema-oscuro .contenedor [style*="color: #64748b"],
+html.nuvi-tema-oscuro .contenedor [style*="color: #666"],
+html.nuvi-tema-oscuro .contenedor [style*="color: #1e3a8a"] {
+    color: #e2e8f0 !important;
+}
+
+html.nuvi-tema-oscuro .contenedor #tabla-carrito tbody tr.producto-reciente > td {
+    background: #14532d !important;
+    color: #f0fdf4 !important;
+}
+
+html.nuvi-tema-oscuro .contenedor [style*="color: #065f46"] { color: #86efac !important; }
+html.nuvi-tema-oscuro .contenedor [style*="color: #1d4ed8"] { color: #bfdbfe !important; }
+html.nuvi-tema-oscuro .contenedor [style*="color: #9a3412"] { color: #fdba74 !important; }
+html.nuvi-tema-oscuro #offlineQueuePanel [style*="background:#fff"],
+html.nuvi-tema-oscuro #offlineQueuePanel [style*="background: #fff"] { background: #172033 !important; }
+html.nuvi-tema-oscuro #offlineQueuePanel [style*="color:#0f172a"],
+html.nuvi-tema-oscuro #offlineQueuePanel [style*="color:#334155"],
+html.nuvi-tema-oscuro #offlineQueuePanel [style*="color:#64748b"] { color: #e2e8f0 !important; }
+
+html.nuvi-tema-oscuro .contenedor input,
+html.nuvi-tema-oscuro .contenedor select,
+html.nuvi-tema-oscuro .contenedor textarea {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: #475569 !important;
+}
+
+html.nuvi-tema-oscuro .contenedor input::placeholder,
+html.nuvi-tema-oscuro .contenedor textarea::placeholder { color: #94a3b8 !important; }
+html.nuvi-tema-oscuro .contenedor .total-container { background: #1e293b !important; }
+html.nuvi-tema-oscuro .contenedor #panel-granel { border-color: #a16207 !important; }
+
+/* El cobro mixto tiene paneles anidados y estilos en línea: se
+   declara explícitamente para evitar texto claro sobre fondo claro. */
+html.nuvi-tema-oscuro .panel-cobro,
+html.nuvi-tema-oscuro #pago-mixto-grupo {
+    background: #172033 !important;
+    color: #e2e8f0 !important;
+    border-color: #475569 !important;
+}
+html.nuvi-tema-oscuro #pago-mixto-grupo strong,
+html.nuvi-tema-oscuro #pago-mixto-grupo label,
+html.nuvi-tema-oscuro #pago-mixto-grupo p {
+    color: #e2e8f0 !important;
+}
+html.nuvi-tema-oscuro #pago-mixto-grupo #mixto-efectivo-aplicado { color: #bfdbfe !important; }
+
+.teclado-cobro { max-width: 420px; margin: 14px auto 0; }
+.teclado-cobro p { margin: 0 0 8px; font-weight: 700; }
+.teclado-cobro-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.teclado-cobro button {
+    min-height: 56px; border: 2px solid #94a3b8; border-radius: 10px;
+    background: #fff; color: #0f172a; font-size: 1.4rem; font-weight: 700; cursor: pointer;
+}
+.teclado-cobro button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+html.nuvi-tema-oscuro .teclado-cobro button { background: #334155; color: #fff; border-color: #94a3b8; }
+.campo-teclado-activo { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+.metodo-pago-botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px 0; }
+.metodo-pago-btn {
+    flex: 1 1 120px; padding: 11px 12px; border-radius: 10px; border: 2px solid #cbd5e1;
+    background: #ffffff; color: #1e293b; font-weight: 700; cursor: pointer; text-align: center;
+    transition: all .15s ease;
+}
+.metodo-pago-btn:hover { border-color: #60a5fa; }
+.metodo-pago-btn.activo {
+    border-color: #10b981; background: #ecfdf5; color: #065f46;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.18);
+}
+html.nuvi-tema-oscuro .metodo-pago-btn {
+    background: #1e293b !important; color: #e2e8f0 !important; border-color: #475569 !important;
+}
+html.nuvi-tema-oscuro .metodo-pago-btn:hover { border-color: #60a5fa !important; }
+html.nuvi-tema-oscuro .metodo-pago-btn.activo {
+    background: #0f3a36 !important; color: #ecfdf5 !important; border-color: #10b981 !important;
+}
+
+.efectivo-rapido-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.efectivo-rapido-btn {
+    flex: 0 1 auto; min-width: 64px; padding: 11px 14px; border-radius: 10px; border: 2px solid #cbd5e1;
+    background: #ffffff; color: #1e293b; font-weight: 700; cursor: pointer; transition: all .15s ease;
+}
+.efectivo-rapido-btn:hover { border-color: #60a5fa; }
+.efectivo-rapido-btn.exacto {
+    flex: 1 1 180px; border-color: #16a34a; background: #16a34a; color: #ffffff;
+}
+.efectivo-rapido-btn.exacto:hover { background: #15803d; border-color: #15803d; }
+html.nuvi-tema-oscuro .efectivo-rapido-btn {
+    background: #1e293b !important; color: #f8fafc !important; border-color: #475569 !important;
+}
+html.nuvi-tema-oscuro .efectivo-rapido-btn.exacto {
+    background: #14532d !important; color: #f0fdf4 !important; border-color: #22c55e !important;
+}
+
+.modal-venta-libre-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58);
+    z-index: 1050; padding: 16px; align-items: center; justify-content: center;
+}
+.modal-venta-libre-card {
+    background: #ffffff; color: #1e293b; width: 100%; max-width: 440px;
+    border-radius: 18px; padding: 24px; box-shadow: 0 22px 55px rgba(15, 23, 42, 0.28);
+    border: 1px solid #e2e8f0;
+}
+.modal-venta-libre-card h2 { margin: 0 0 6px; font-size: 1.45rem; color: #0f766e; }
+.modal-venta-libre-sub { margin: 0 0 18px; color: #64748b; font-size: .92rem; line-height: 1.4; }
+.modal-venta-libre-campo { margin-bottom: 14px; }
+.modal-venta-libre-campo label { display: block; font-weight: 700; margin-bottom: 6px; font-size: .92rem; color: #334155; }
+.modal-venta-libre-campo input {
+    width: 100%; padding: 12px 14px; border: 2px solid #cbd5e1; border-radius: 10px;
+    font-size: 1.05rem; background: #ffffff; color: #0f172a;
+}
+.modal-venta-libre-campo input:focus { border-color: #0f766e; outline: none; box-shadow: 0 0 0 3px rgba(15, 118, 110, .18); }
+.modal-venta-libre-campo input.monto-libre { font-size: 1.35rem; font-weight: 700; text-align: center; }
+.modal-venta-libre-ayuda { display: block; margin-top: 5px; font-size: .8rem; color: #64748b; }
+.modal-venta-libre-error {
+    display: none; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px;
+    background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; font-size: .9rem; font-weight: 600;
+}
+.modal-venta-libre-acciones { display: flex; gap: 10px; margin-top: 16px; }
+.modal-venta-libre-acciones button { flex: 1; padding: 13px 16px; border-radius: 10px; font-weight: 700; font-size: 1rem; }
+.btn-venta-libre-agregar { background: #0f766e; color: #ffffff; }
+.btn-venta-libre-agregar:hover { background: #0d665f; }
+.btn-venta-libre-agregar:disabled { opacity: .65; cursor: wait; }
+.btn-venta-libre-cancelar { background: #e2e8f0; color: #1e293b; }
+.btn-venta-libre-cancelar:hover { background: #cbd5e1; }
+.btn-venta-libre-existente {
+    display: none; width: 100%; margin: 0 0 12px; padding: 10px 12px;
+    border-radius: 10px; background: #2563eb; color: #ffffff; font-weight: 700;
+}
+html.nuvi-tema-oscuro .modal-venta-libre-card {
+    background: #172033 !important; color: #e2e8f0 !important; border-color: #334155 !important;
+}
+html.nuvi-tema-oscuro .modal-venta-libre-card h2 { color: #2dd4bf !important; }
+html.nuvi-tema-oscuro .modal-venta-libre-sub,
+html.nuvi-tema-oscuro .modal-venta-libre-ayuda,
+html.nuvi-tema-oscuro .modal-venta-libre-campo label { color: #cbd5e1 !important; }
+html.nuvi-tema-oscuro .modal-venta-libre-error {
+    background: #4c1d27 !important; border-color: #dc2626 !important; color: #fecaca !important;
+}
+html.nuvi-tema-oscuro .btn-venta-libre-cancelar {
+    background: #334155 !important; color: #f8fafc !important;
+}
+
+/* El editor se monta fuera del contenedor principal y su contenido
+   se genera dinámicamente; estas reglas evitan celdas claras con
+   texto claro en el tema oscuro. */
+html.nuvi-tema-oscuro #modalEditarVenta > div,
+html.nuvi-tema-oscuro #contenidoEditarVenta,
+html.nuvi-tema-oscuro #sugerenciasEditar,
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="background: #f0f4f8"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="background:#f0f4f8"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="background: #f0f4ff"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="background:#f0f4ff"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="background: #fff3cd"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="background:#fff3cd"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="background: #eff6ff"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="background:#eff6ff"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="background: #fffbeb"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="background:#fffbeb"] {
+    background: #172033 !important;
+    color: #e2e8f0 !important;
+    border-color: #334155 !important;
+}
+html.nuvi-tema-oscuro #contenidoEditarVenta td,
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="color: #1e293b"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="color: #64748b"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="color: #666"] {
+    color: #e2e8f0 !important;
+}
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="color: #1e40af"] { color: #bfdbfe !important; }
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="color: #856404"] { color: #fde68a !important; }
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="color: #059669"] { color: #86efac !important; }
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="color: #1e3a8a"] { color: #bfdbfe !important; }
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="color: #b91c1c"] { color: #fca5a5 !important; }
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="color:#92400e"],
+html.nuvi-tema-oscuro #contenidoEditarVenta [style*="color: #92400e"] { color: #fde68a !important; }
+html.nuvi-tema-oscuro #correccionTarjetaEditar {
+    background: #172033 !important;
+    color: #e2e8f0 !important;
+    border-color: #3b82f6 !important;
+}
+html.nuvi-tema-oscuro #correccionTarjetaEditar strong,
+html.nuvi-tema-oscuro #correccionTarjetaEditar label { color: #bfdbfe !important; }
+html.nuvi-tema-oscuro #correccionTarjetaEditar p { color: #cbd5e1 !important; }
+html.nuvi-tema-oscuro #resumenCorreccionTarjetaEditar { color: #bfdbfe !important; }
+html.nuvi-tema-oscuro #contenidoEditarVenta input,
+html.nuvi-tema-oscuro #contenidoEditarVenta select {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: #475569 !important;
+}
+html.nuvi-tema-oscuro #inputUniversal.lector-confirmado {
+    background: #123b2d !important;
+    border-color: #4ade80 !important;
+    color: #f0fdf4 !important;
+    box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.20) !important;
+}
+html.nuvi-tema-oscuro #controles-camara {
+    background: #1e293b !important;
+    border-color: #475569 !important;
+    color: #cbd5e1 !important;
+}
+html.nuvi-tema-oscuro #estado-camara { color: #cbd5e1 !important; }
+html.nuvi-tema-oscuro #btn-modo-poca-luz {
+    background: #26364f !important;
+    color: #dbeafe !important;
+    border-color: #475569 !important;
+}
+
+/* El historial de libreta se construye dinámicamente y varios de
+   sus colores no llevan espacio tras ":". Se define su propia
+   paleta para que abonos, créditos y recargos sigan legibles en
+   oscuro sin depender de selectores genéricos. */
+html.nuvi-tema-oscuro #modalLibreta > div,
+html.nuvi-tema-oscuro #modalLibreta #detalleCliente {
+    background: #172033 !important;
+    color: #e2e8f0 !important;
+    border-color: #334155 !important;
+}
+html.nuvi-tema-oscuro #modalLibreta #nombreDetalle,
+html.nuvi-tema-oscuro #modalLibreta [style*="color:#1e3a8a"],
+html.nuvi-tema-oscuro #modalLibreta [style*="color: #1e3a8a"] {
+    color: #bfdbfe !important;
+}
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="background"] {
+    background: #1e293b !important;
+    border-color: #475569 !important;
+}
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="background:#ecfdf5"],
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="background: #ecfdf5"] {
+    background: #123b2d !important;
+    border-color: #2f855a !important;
+}
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="background:#fff7ed"],
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="background: #fff7ed"] {
+    background: #3b2e1f !important;
+    border-color: #a16207 !important;
+}
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color:"] {
+    color: #cbd5e1 !important;
+}
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color:#059669"],
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color: #059669"] {
+    color: #86efac !important;
+}
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color:#c2410c"],
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color: #c2410c"],
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color:#9a3412"],
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color: #9a3412"] {
+    color: #fdba74 !important;
+}
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color:#1d4ed8"],
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color: #1d4ed8"] {
+    color: #bfdbfe !important;
+}
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color:#dc2626"],
+html.nuvi-tema-oscuro #modalLibreta #tablaHistorial [style*="color: #dc2626"] {
+    color: #fca5a5 !important;
+}

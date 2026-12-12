@@ -2,6 +2,7 @@
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 require_once('auth.php');
+require_once('csrf_utils.php');
 require_once('conexion.php');
 require_once('auditoria_utils.php');
 require_once('impresion_ticket_utils.php');
@@ -11,6 +12,7 @@ try {
         http_response_code(403);
         throw new RuntimeException('No tienes permiso para imprimir la lista de surtido.');
     }
+    nuviRequerirCsrf();
     if (!$conexion instanceof mysqli) {
         throw new RuntimeException('No hay conexión con la base de datos.');
     }

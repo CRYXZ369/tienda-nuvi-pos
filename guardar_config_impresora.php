@@ -3,6 +3,8 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 require_once('auth.php');
 tienePermiso(['admin']);
+require_once('csrf_utils.php');
+nuviRequerirCsrf();
 require_once('conexion.php');
 require_once('auditoria_utils.php');
 require_once('impresion_ticket_utils.php');

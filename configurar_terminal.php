@@ -1,6 +1,8 @@
 <?php
 require_once('auth.php');
 tienePermiso(['admin']);
+require_once('csrf_utils.php');
+nuviTokenCsrf();
 require_once('conexion.php');
 require_once('app_header.php');
 require_once('comisiones_terminal.php');
@@ -178,8 +180,9 @@ $configImpresora = isset($conexion) && $conexion instanceof mysqli
         async function cambiarEstado(id) {
             const t = terminales.find(item => Number(item.id) === Number(id)); if (!t) return;
             if (!confirm((Number(t.activo) ? '¿Desactivar ' : '¿Reactivar ') + t.nombre + '? Su historial de ventas se conserva.')) return;
+            const NUVI_CSRF_TOKEN = <?php echo json_encode(nuviTokenCsrf()); ?>;
             try {
-                const r = await fetch('guardar_terminal_pago.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({accion:'desactivar', id})});
+                const r = await fetch('guardar_terminal_pago.php', {method:'POST', headers:{'Content-Type':'application/json', 'X-Nuvi-CSRF': NUVI_CSRF_TOKEN}, body:JSON.stringify({accion:'desactivar', id})});
                 const d = await r.json(); if (!r.ok || !d.success) throw new Error(d.message || 'No se pudo actualizar.'); location.reload();
             } catch (e) { mensaje(e.message, true); }
         }
@@ -200,7 +203,7 @@ $configImpresora = isset($conexion) && $conexion instanceof mysqli
             const boton = $('guardar'); boton.disabled = true;
             try {
                 const body = {accion:'guardar', id:$('terminal-id').value, nombre:$('nombre').value.trim(), tiempo_acreditacion:$('tiempo').value.trim(), comision_porcentaje:porcentaje, iva_porcentaje:iva, cargo_fijo:Number($('fijo').value) || 0, es_predeterminada:$('predeterminada').checked};
-                const r = await fetch('guardar_terminal_pago.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}); const d = await r.json(); if (!r.ok || !d.success) throw new Error(d.message || 'No se pudo guardar.'); location.reload();
+                const r = await fetch('guardar_terminal_pago.php', {method:'POST', headers:{'Content-Type':'application/json', 'X-Nuvi-CSRF': <?php echo json_encode(nuviTokenCsrf()); ?>}, body:JSON.stringify(body)}); const d = await r.json(); if (!r.ok || !d.success) throw new Error(d.message || 'No se pudo guardar.'); location.reload();
             } catch (e) { mensaje(e.message, true); } finally { boton.disabled = false; }
         });
         ['comision','iva','fijo'].forEach(id => $(id).addEventListener('input', ejemplo)); $('cancelar').onclick = resetear;
@@ -237,7 +240,7 @@ $configImpresora = isset($conexion) && $conexion instanceof mysqli
             boton.disabled = true;
             try {
                 const respuesta = await fetch('guardar_config_impresora.php', {
-                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    method: 'POST', headers: {'Content-Type': 'application/json', 'X-Nuvi-CSRF': <?php echo json_encode(nuviTokenCsrf()); ?>},
                     body: JSON.stringify({
                         nombre: $('impresora-nombre').value.trim(),
                         host: $('impresora-host').value.trim(),
@@ -261,7 +264,7 @@ $configImpresora = isset($conexion) && $conexion instanceof mysqli
             const boton = $('probar-impresora');
             boton.disabled = true;
             try {
-                const respuesta = await fetch('probar_impresora_ticket.php', {method: 'POST', headers: {'Accept': 'application/json'}});
+                const respuesta = await fetch('probar_impresora_ticket.php', {method: 'POST', headers: {'Accept': 'application/json', 'X-Nuvi-CSRF': <?php echo json_encode(nuviTokenCsrf()); ?>}});
                 const datos = await respuesta.json();
                 if (!respuesta.ok || !datos.success) throw new Error(datos.message || 'No se pudo enviar la prueba.');
                 mensajeImpresora(datos.message);

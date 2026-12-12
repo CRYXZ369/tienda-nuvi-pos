@@ -303,7 +303,7 @@ require_once("app_header.php");
                     script.remove();
                     reject(new Error('La cámara no respondió. Puedes capturar el código con el lector físico.'));
                 }, 5000);
-                script.src = 'https://unpkg.com/html5-qrcode';
+                script.src = 'js/html5-qrcode.min.js?v=238';
                 script.async = true;
                 script.onload = () => { clearTimeout(timeout); resolve(); };
                 script.onerror = () => { clearTimeout(timeout); reject(new Error('No se pudo cargar la cámara. Puedes capturar el código con el lector físico.')); };

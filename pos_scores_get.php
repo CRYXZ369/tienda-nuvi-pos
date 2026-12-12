@@ -2,6 +2,7 @@
 header('Content-Type: application/json');
 require_once('auth.php');
 require_once('conexion.php');
+require_once('pos_scores_utils.php');
 
 $id_usuario = intval($_SESSION['id_usuario'] ?? 0);
 session_write_close();
@@ -11,14 +12,18 @@ if ($id_usuario <= 0) {
 }
 
 try {
-    $tabla = mysqli_query($conexion, "SHOW TABLES LIKE 'pos_scores'");
-    if (!$tabla || mysqli_num_rows($tabla) === 0) {
+    $esquema = nuviEsquemaPosScores($conexion);
+    if (!$esquema) {
         // Es una preferencia visual; no debe impedir que el POS venda.
         echo json_encode([]);
         exit;
     }
 
-    $sql = "SELECT producto_id, score FROM pos_scores WHERE id_usuario = ? ORDER BY score DESC";
+    $colUsuario = $esquema['usuario'];
+    $colProducto = $esquema['producto'];
+    $colScore = $esquema['score'];
+
+    $sql = "SELECT `{$colProducto}` AS producto_id, `{$colScore}` AS score FROM pos_scores WHERE `{$colUsuario}` = ? ORDER BY `{$colScore}` DESC";
     $stmt = mysqli_prepare($conexion, $sql);
     if (!$stmt) {
         throw new RuntimeException(mysqli_error($conexion));

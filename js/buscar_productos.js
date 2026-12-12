@@ -10,10 +10,26 @@ const INVENTARIO_CACHE_KEY = 'cache_buscar_productos_v2';
 const INVENTARIO_CACHE_TTL_MS = 20000;
 let inventarioSearchRevision = 0;
 let mostrarSoloStockNegativo = false;
+let mostrarSoloPorCompletar = false;
+let paginaInventarioActual = 1;
+const INVENTARIO_POR_PAGINA = 100;
+let totalPorCompletarCache = null;
 const productosPorIdInventario = new Map();
 const INVENTARIO_LONGITUDES_CODIGO = [8, 12, 13, 14];
 const INVENTARIO_INTERVALO_LECTOR_BLUETOOTH_MS = 260;
 const INVENTARIO_ESPERA_LECTOR_MS = 85;
+
+function nuviObtenerTokenCsrf() {
+    if (typeof document === 'undefined') return '';
+    return document.querySelector('meta[name="nuvi-csrf"]')?.content
+        || document.querySelector('script[data-csrf]')?.dataset?.csrf
+        || '';
+}
+
+function nuviHeadersCsrf() {
+    const token = nuviObtenerTokenCsrf();
+    return token ? { 'X-Nuvi-CSRF': token } : undefined;
+}
 
 function invalidarCatalogoPos() {
     try {
@@ -254,13 +270,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (document.getElementById('cuerpoTabla')) {
         actualizarAvisoStockNegativo();
-        cargarProductosInventario();
+        actualizarAvisoPorCompletar();
         const parametros = new URLSearchParams(window.location.search);
         const queryInicial = parametros.get('q') || '';
         const estado = parametros.get('estado') || '';
         if (queryInicial) {
             input.value = queryInicial;
-            cargarProductosInventario(queryInicial);
+            cargarProductosInventario(queryInicial, 1);
+        } else {
+            cargarProductosInventario('', 1);
         }
         if (estado === 'codigo_duplicado') {
             const mensaje = document.getElementById('mensajeInventario');
@@ -275,14 +293,43 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const botonNegativos = document.getElementById('btnStockNegativo');
+    const botonPorCompletar = document.getElementById('btnPorCompletar');
+    const actualizarEtiquetasFiltrosInventario = () => {
+        if (botonNegativos) {
+            botonNegativos.setAttribute('aria-pressed', String(mostrarSoloStockNegativo));
+            botonNegativos.textContent = mostrarSoloStockNegativo ? 'Ver todo el inventario' : 'Ver existencias negativas';
+        }
+        if (botonPorCompletar) {
+            botonPorCompletar.setAttribute('aria-pressed', String(mostrarSoloPorCompletar));
+            if (mostrarSoloPorCompletar) {
+                botonPorCompletar.textContent = 'Ver todo el inventario';
+            } else {
+                const sufijo = typeof totalPorCompletarCache === 'number' ? ` (${totalPorCompletarCache})` : '';
+                botonPorCompletar.textContent = `🏷️ Por completar (Venta libre)${sufijo}`;
+            }
+        }
+    };
+
     if (botonNegativos) botonNegativos.addEventListener('click', () => {
         clearTimeout(timeout);
         if (controller) controller.abort();
         mostrarSoloStockNegativo = !mostrarSoloStockNegativo;
-        botonNegativos.setAttribute('aria-pressed', String(mostrarSoloStockNegativo));
-        botonNegativos.textContent = mostrarSoloStockNegativo ? 'Ver todo el inventario' : 'Ver existencias negativas';
+        if (mostrarSoloStockNegativo) mostrarSoloPorCompletar = false;
+        paginaInventarioActual = 1;
+        actualizarEtiquetasFiltrosInventario();
         input.value = '';
-        cargarProductosInventario();
+        cargarProductosInventario('', 1);
+    });
+
+    if (botonPorCompletar) botonPorCompletar.addEventListener('click', () => {
+        clearTimeout(timeout);
+        if (controller) controller.abort();
+        mostrarSoloPorCompletar = !mostrarSoloPorCompletar;
+        if (mostrarSoloPorCompletar) mostrarSoloStockNegativo = false;
+        paginaInventarioActual = 1;
+        actualizarEtiquetasFiltrosInventario();
+        input.value = '';
+        cargarProductosInventario('', 1);
     });
 
     input.addEventListener('keyup', function(evento) {
@@ -297,7 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const query = this.value.trim();
             if (query.length < MIN_QUERY) {
                 if (document.getElementById('cuerpoTabla')) {
-                    cargarProductosInventario(query);
+                    cargarProductosInventario(query, 1);
                 }
                 return restorePlaceholder(this, originalPlaceholder);
             }
@@ -308,13 +355,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const signal = controller.signal;
 
             const revisionActual = ++inventarioSearchRevision;
+            const hayFiltroEspecial = mostrarSoloStockNegativo || mostrarSoloPorCompletar;
             try {
                 // Chequear cache local primero (exact match)
                 const cacheRaw = localStorage.getItem(INVENTARIO_CACHE_KEY);
                 let cache = { queries: {}, updatedAt: 0 };
                 try { cache = cacheRaw ? JSON.parse(cacheRaw) : cache; } catch (e) {}
 
-                if (!mostrarSoloStockNegativo && cache.queries && cache.queries[query]) {
+                if (!hayFiltroEspecial && cache.queries && cache.queries[query]) {
                     const cached = cache.queries[query];
                     if (Array.isArray(cached.results)) {
                         // Si no pedimos inactivos, filtrar los resultados en cache
@@ -323,12 +371,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (!includeInactiveLocal) {
                             toShow = (cached.results || []).filter(p => !(p.activo !== undefined && (p.activo === '0' || p.activo === 0 || p.activo === 'false')));
                         }
-                        renderizarTabla(ordenarResultadosInventario(toShow, query));
+                        const ordenadosCache = ordenarResultadosInventario(toShow, query);
+                        renderizarTabla(ordenadosCache);
+                        renderizarPaginacionInventario({ total: ordenadosCache.length, pagina: 1, total_paginas: 1, por_pagina: ordenadosCache.length }, query);
                         if (cached.ts && (Date.now() - cached.ts) < INVENTARIO_CACHE_TTL_MS) {
                             return restorePlaceholder(this, originalPlaceholder);
                         }
                     }
-                } else if (!mostrarSoloStockNegativo && cache.queries) {
+                } else if (!hayFiltroEspecial && cache.queries) {
                     // If we have prefix entries, try to show quick local matches
                     const prefixMatches = Object.keys(cache.queries).filter(k => query.startsWith(k)).slice(-5);
                     for (const k of prefixMatches) {
@@ -348,7 +398,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const includeQuery = (window && window.BUSCAR_INCLUDE_INACTIVE) ? '&include_inactive=1' : '';
                 const filtroStock = mostrarSoloStockNegativo ? '&stock_negativo=1' : '';
-                const res = await fetchWithTimeout(`api/buscar_productos.php?q=${encodeURIComponent(query)}${includeQuery}${filtroStock}`, { signal });
+                const filtroCompletar = mostrarSoloPorCompletar ? '&por_completar=1' : '';
+                const res = await fetchWithTimeout(`api/buscar_productos.php?q=${encodeURIComponent(query)}${includeQuery}${filtroStock}${filtroCompletar}`, { signal });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const payload = await res.json();
                 if (payload && payload.status === 'error') {
@@ -365,7 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // Guardar en cache (simple, por query exacta)
                 cache.queries = cache.queries || {};
-                if (!mostrarSoloStockNegativo) cache.queries[query] = { results: data, ts: Date.now() };
+                if (!hayFiltroEspecial) cache.queries[query] = { results: data, ts: Date.now() };
                 cache.updatedAt = Date.now();
                 // Mantener solo últimas 100 queries
                 const keys = Object.keys(cache.queries).slice(-100);
@@ -375,7 +426,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 try { localStorage.setItem(INVENTARIO_CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* posible quota */ }
 
                 if (typeof renderizarTabla === 'function') {
-                    renderizarTabla(ordenarResultadosInventario(dataToRender, query));
+                    const ordenados = ordenarResultadosInventario(dataToRender, query);
+                    renderizarTabla(ordenados);
+                    renderizarPaginacionInventario({ total: ordenados.length, pagina: 1, total_paginas: 1, por_pagina: ordenados.length }, query);
                 } else if (typeof mostrarSugerencias === 'function') {
                     mostrarSugerencias(ordenarResultadosInventario(dataToRender, query));
                 } else {
@@ -418,25 +471,127 @@ function ordenarProductosInventario(productos) {
     });
 }
 
-async function cargarProductosInventario(query = '') {
+async function cargarProductosInventario(query = '', pagina = paginaInventarioActual) {
     const revisionActual = ++inventarioSearchRevision;
     const includeInactive = (window && window.BUSCAR_INCLUDE_INACTIVE) ? '&include_inactive=1' : '';
-    const q = encodeURIComponent(query.trim());
+    const queryLimpio = query.trim();
+    const q = encodeURIComponent(queryLimpio);
     const filtroStock = mostrarSoloStockNegativo ? '&stock_negativo=1' : '';
+    const filtroCompletar = mostrarSoloPorCompletar ? '&por_completar=1' : '';
+    const paginaSegura = Math.max(1, Number(pagina) || 1);
+    const paramPaginacion = queryLimpio === ''
+        ? `&paginar=1&pagina=${paginaSegura}&por_pagina=${INVENTARIO_POR_PAGINA}`
+        : '';
     try {
-        const res = await fetchWithTimeout(`api/buscar_productos.php?q=${q}${includeInactive}${filtroStock}`);
+        const res = await fetchWithTimeout(`api/buscar_productos.php?q=${q}${includeInactive}${filtroStock}${filtroCompletar}${paramPaginacion}`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const payload = await res.json();
         if (payload && payload.status === 'error') throw new Error(payload.message || 'Error al cargar inventario');
         const data = payload && payload.results ? payload.results : payload;
         if (revisionActual !== inventarioSearchRevision) return;
-        const dataToRender = ordenarResultadosInventario(data || [], query);
+        paginaInventarioActual = Number(payload?.pagina || paginaSegura);
+        const dataToRender = (queryLimpio === '' && mostrarSoloPorCompletar)
+            ? (Array.isArray(data) ? data : [])
+            : ordenarResultadosInventario(data || [], query);
         if (typeof renderizarTabla === 'function') {
             renderizarTabla(dataToRender);
         }
+        renderizarPaginacionInventario(payload, queryLimpio);
     } catch (err) {
         console.error('Error al cargar inventario:', err);
         renderTablaError('No se pudo cargar el inventario. Revisa la conexión e inténtalo de nuevo.');
+        renderizarPaginacionInventario(null, queryLimpio);
+    }
+}
+
+function renderizarPaginacionInventario(payload, query = '') {
+    const contenedor = document.getElementById('paginacionInventario');
+    if (!contenedor) return;
+    const total = Number(payload?.total ?? (Array.isArray(payload?.results) ? payload.results.length : 0));
+    if (!payload || !Number.isFinite(total)) {
+        contenedor.style.display = 'none';
+        contenedor.innerHTML = '';
+        return;
+    }
+
+    if (query) {
+        contenedor.style.display = 'flex';
+        contenedor.innerHTML = '';
+        const resumenBusqueda = document.createElement('span');
+        resumenBusqueda.className = 'paginacion-resumen';
+        resumenBusqueda.textContent = `Mostrando ${total} resultado(s) para "${query}" (máx. 50 coincidencias)`;
+        contenedor.appendChild(resumenBusqueda);
+        return;
+    }
+
+    const pagina = Math.max(1, Number(payload.pagina || paginaInventarioActual || 1));
+    const porPagina = Math.max(1, Number(payload.por_pagina || INVENTARIO_POR_PAGINA));
+    const totalPaginas = Math.max(1, Number(payload.total_paginas || 1));
+    const desde = total === 0 ? 0 : ((pagina - 1) * porPagina) + 1;
+    const hasta = Math.min(total, pagina * porPagina);
+
+    contenedor.style.display = 'flex';
+    contenedor.innerHTML = '';
+
+    const resumen = document.createElement('span');
+    resumen.className = 'paginacion-resumen';
+    resumen.textContent = total === 0
+        ? 'No hay productos en este filtro.'
+        : `Mostrando ${desde}–${hasta} de ${total} productos · Página ${pagina} de ${totalPaginas}`;
+    contenedor.appendChild(resumen);
+
+    if (totalPaginas > 1) {
+        const controles = document.createElement('div');
+        controles.className = 'paginacion-controles';
+
+        const btnAnterior = document.createElement('button');
+        btnAnterior.type = 'button';
+        btnAnterior.className = 'btn-pagina';
+        btnAnterior.textContent = '← Anterior';
+        btnAnterior.disabled = pagina <= 1;
+        btnAnterior.addEventListener('click', () => {
+            cargarProductosInventario('', pagina - 1);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        const btnSiguiente = document.createElement('button');
+        btnSiguiente.type = 'button';
+        btnSiguiente.className = 'btn-pagina';
+        btnSiguiente.textContent = 'Siguiente →';
+        btnSiguiente.disabled = pagina >= totalPaginas;
+        btnSiguiente.addEventListener('click', () => {
+            cargarProductosInventario('', pagina + 1);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        controles.append(btnAnterior, btnSiguiente);
+        contenedor.appendChild(controles);
+    }
+}
+
+async function actualizarAvisoPorCompletar() {
+    const aviso = document.getElementById('avisoPorCompletar');
+    const boton = document.getElementById('btnPorCompletar');
+    if (!aviso && !boton) return;
+    try {
+        const includeQuery = (window && window.BUSCAR_INCLUDE_INACTIVE) ? '&include_inactive=1' : '';
+        const respuesta = await fetchWithTimeout(`api/buscar_productos.php?por_completar=1&resumen=1${includeQuery}`);
+        if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+        const datos = await respuesta.json();
+        const cantidad = typeof datos.count === 'number' ? datos.count : null;
+        if (datos.status !== 'ok' || cantidad === null) throw new Error(datos.message || 'Respuesta inválida');
+        totalPorCompletarCache = cantidad;
+        if (boton && !mostrarSoloPorCompletar) {
+            boton.textContent = `🏷️ Por completar (Venta libre) (${cantidad})`;
+        }
+        if (aviso) {
+            aviso.textContent = cantidad > 0
+                ? `${cantidad} producto(s) están pendientes de completar (creados en Venta libre o sin precio de compra). Usa "🏷️ Por completar (Venta libre)" para revisarlos.`
+                : '';
+            aviso.style.display = cantidad > 0 ? 'block' : 'none';
+        }
+    } catch (error) {
+        console.error('No se pudo consultar productos por completar:', error);
     }
 }
 
@@ -744,7 +899,9 @@ function clearBuscarCache(showToast) {
         const signal = controller.signal;
         const revisionActual = ++inventarioSearchRevision;
         const includeQuery = (window && window.BUSCAR_INCLUDE_INACTIVE) ? '&include_inactive=1' : '';
-        fetchWithTimeout(`api/buscar_productos.php?q=${encodeURIComponent(q)}${includeQuery}`, { signal })
+        const filtroStock = mostrarSoloStockNegativo ? '&stock_negativo=1' : '';
+        const filtroCompletar = mostrarSoloPorCompletar ? '&por_completar=1' : '';
+        fetchWithTimeout(`api/buscar_productos.php?q=${encodeURIComponent(q)}${includeQuery}${filtroStock}${filtroCompletar}`, { signal })
             .then(res => res.json())
             .then(payload => {
                 if (payload && payload.status === 'error') {
@@ -755,10 +912,14 @@ function clearBuscarCache(showToast) {
                 const includeInactiveLocal = (window && window.BUSCAR_INCLUDE_INACTIVE) ? true : false;
                 const dataToRender = includeInactiveLocal ? data : (data || []).filter(p => !(p.activo !== undefined && (p.activo === '0' || p.activo === 0 || p.activo === 'false')));
                 if (revisionActual !== inventarioSearchRevision) return;
-                if (typeof renderizarTabla === 'function') renderizarTabla(ordenarResultadosInventario(dataToRender, q));
+                if (typeof renderizarTabla === 'function') {
+                    const ordenados = ordenarResultadosInventario(dataToRender, q);
+                    renderizarTabla(ordenados);
+                    renderizarPaginacionInventario({ total: ordenados.length, pagina: 1, total_paginas: 1, por_pagina: ordenados.length }, q);
+                }
             }).catch(err => { if (err.name !== 'AbortError') console.error('Error re-buscando tras limpiar cache:', err); });
     } else {
-        cargarProductosInventario();
+        cargarProductosInventario('', paginaInventarioActual);
     }
 }
 
@@ -834,7 +995,11 @@ async function guardarCodigoBarrasInventario() {
         datos.append('id', String(activo.id));
         datos.append('columna', 'codigo_barras');
         datos.append('valor', codigo);
-        const respuesta = await fetch('actualizar_inventario.php', { method: 'POST', body: datos });
+        const respuesta = await fetch('actualizar_inventario.php', {
+            method: 'POST',
+            headers: nuviHeadersCsrf(),
+            body: datos
+        });
         const resultado = await leerRespuestaJson(respuesta);
         if (!respuesta.ok || !resultado || resultado.status !== 'ok') {
             throw new Error(resultado?.message || 'No se pudo guardar el código.');
@@ -912,7 +1077,14 @@ function guardarEdicion(elemento, id, columna) {
     formData.append('columna', columna);
     formData.append('valor', valor);
 
-    fetch('actualizar_inventario.php', { method: 'POST', body: formData })
+    const csrfToken = typeof document !== 'undefined'
+        ? (document.querySelector('meta[name="nuvi-csrf"]')?.content || document.querySelector('script[data-csrf]')?.dataset?.csrf || '')
+        : '';
+    const fetchOpciones = csrfToken
+        ? { method: 'POST', headers: { 'X-Nuvi-CSRF': csrfToken }, body: formData }
+        : { method: 'POST', body: formData };
+
+    fetch('actualizar_inventario.php', fetchOpciones)
         .then(async res => {
             const json = await leerRespuestaJson(res);
             if (json && json.status === 'ok') {
@@ -935,6 +1107,8 @@ function guardarEdicion(elemento, id, columna) {
                     updateStockVisual(elemento, n);
                     actualizarAvisoStockNegativo();
                     if (mostrarSoloStockNegativo && n >= 0 && fila) fila.remove();
+                } else if ((columna === 'precio_compra' || columna === 'marca' || columna === 'categoria') && typeof actualizarAvisoPorCompletar === 'function') {
+                    actualizarAvisoPorCompletar();
                 }
                 // efecto de brillo para indicar actualización
                 flashRow(fila);
@@ -956,7 +1130,11 @@ function toggleActivo(id, fila, btn) {
     formData.append('columna', 'activo');
     formData.append('valor', nuevo);
 
-    fetch('actualizar_inventario.php', { method: 'POST', body: formData })
+    fetch('actualizar_inventario.php', {
+        method: 'POST',
+        headers: nuviHeadersCsrf(),
+        body: formData
+    })
         .then(async res => {
             const json = await leerRespuestaJson(res);
             if (json && json.status === 'ok') {
@@ -979,7 +1157,11 @@ function eliminarProducto(id, fila) {
     formData.append('id', id);
     formData.append('accion', 'eliminar');
 
-    fetch('actualizar_inventario.php', { method: 'POST', body: formData })
+    fetch('actualizar_inventario.php', {
+        method: 'POST',
+        headers: nuviHeadersCsrf(),
+        body: formData
+    })
         .then(async res => {
             const json = await leerRespuestaJson(res);
             if (json && json.status === 'ok') {
@@ -1003,6 +1185,7 @@ function eliminarProducto(id, fila) {
                 try { localStorage.setItem('nuvi_product_deactivated', JSON.stringify({ id: id, ts: Date.now() })); } catch (e) {}
                 invalidarCatalogoPos();
                 actualizarAvisoStockNegativo();
+                actualizarAvisoPorCompletar();
                 mostrarMensajeInventario('Producto eliminado del inventario.');
             } else {
                 alert('Error al eliminar: ' + (json && json.message ? json.message : JSON.stringify(json)));

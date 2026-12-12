@@ -37,7 +37,11 @@ include __DIR__ . '/../conexion.php';
 $q = isset($_GET['q']) ? trim($_GET['q']) : '';
 $includeInactive = isset($_GET['include_inactive']) && $_GET['include_inactive'] == '1' ? true : false;
 $stockNegativo = isset($_GET['stock_negativo']) && $_GET['stock_negativo'] === '1';
+$porCompletar = isset($_GET['por_completar']) && $_GET['por_completar'] === '1';
 $soloResumen = isset($_GET['resumen']) && $_GET['resumen'] === '1';
+$paginar = isset($_GET['paginar']) && $_GET['paginar'] === '1';
+$pagina = max(1, (int) ($_GET['pagina'] ?? 1));
+$porPagina = max(20, min(200, (int) ($_GET['por_pagina'] ?? 100)));
 try {
     if (!isset($conexion) || !$conexion) {
         throw new Exception('Sin conexión a base de datos');
@@ -50,6 +54,7 @@ try {
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
     $productos = [];
+    $metaPaginacion = null;
 
     $tieneActivo = false;
     $colActivo = mysqli_query($conexion, "SHOW COLUMNS FROM productos LIKE 'activo'");
@@ -62,11 +67,20 @@ try {
         $camposSelect .= ", activo";
     }
 
-    if ($q === '' && $soloResumen && $stockNegativo) {
-        $sqlCount = "SELECT COUNT(*) AS total FROM productos WHERE stock < 0";
+    $condPorCompletar = "(categoria = 'Venta libre' OR marca = 'Pendiente' OR precio_compra IS NULL OR precio_compra <= 0)";
+
+    if ($q === '' && $soloResumen && ($stockNegativo || $porCompletar)) {
+        $condResumen = [];
         if (!$includeInactive && $tieneActivo) {
-            $sqlCount .= " AND (activo IS NULL OR activo = 1)";
+            $condResumen[] = '(activo IS NULL OR activo = 1)';
         }
+        if ($stockNegativo) {
+            $condResumen[] = 'stock < 0';
+        }
+        if ($porCompletar) {
+            $condResumen[] = $condPorCompletar;
+        }
+        $sqlCount = 'SELECT COUNT(*) AS total FROM productos' . ($condResumen ? ' WHERE ' . implode(' AND ', $condResumen) : '');
         $resCount = mysqli_query($conexion, $sqlCount);
         $filaCount = $resCount ? mysqli_fetch_assoc($resCount) : null;
         responder_json(['status' => 'ok', 'count' => (int) ($filaCount['total'] ?? 0)]);
@@ -74,14 +88,38 @@ try {
     }
 
     if ($q === '') {
-        $sql = "SELECT $camposSelect FROM productos";
         $condicionesIniciales = [];
         if (!$includeInactive && $tieneActivo) {
             $condicionesIniciales[] = '(activo IS NULL OR activo = 1)';
         }
-        if ($stockNegativo) $condicionesIniciales[] = 'stock < 0';
-        if ($condicionesIniciales) $sql .= ' WHERE ' . implode(' AND ', $condicionesIniciales);
-        $sql .= " ORDER BY stock ASC, id ASC";
+        if ($stockNegativo) {
+            $condicionesIniciales[] = 'stock < 0';
+        }
+        if ($porCompletar) {
+            $condicionesIniciales[] = $condPorCompletar;
+        }
+        $whereSql = $condicionesIniciales ? (' WHERE ' . implode(' AND ', $condicionesIniciales)) : '';
+        $ordenSql = $porCompletar ? 'ORDER BY id DESC' : 'ORDER BY stock ASC, id ASC';
+
+        if ($paginar) {
+            $resTotal = mysqli_query($conexion, "SELECT COUNT(*) AS total FROM productos{$whereSql}");
+            $filaTotal = $resTotal ? mysqli_fetch_assoc($resTotal) : null;
+            $totalRegistros = (int) ($filaTotal['total'] ?? 0);
+            $totalPaginas = max(1, (int) ceil($totalRegistros / $porPagina));
+            if ($pagina > $totalPaginas) {
+                $pagina = $totalPaginas;
+            }
+            $offset = ($pagina - 1) * $porPagina;
+            $sql = "SELECT $camposSelect FROM productos{$whereSql} {$ordenSql} LIMIT {$porPagina} OFFSET {$offset}";
+            $metaPaginacion = [
+                'total' => $totalRegistros,
+                'pagina' => $pagina,
+                'por_pagina' => $porPagina,
+                'total_paginas' => $totalPaginas,
+            ];
+        } else {
+            $sql = "SELECT $camposSelect FROM productos{$whereSql} {$ordenSql}";
+        }
     } else {
         if (strlen($q) < 2) {
             responder_json(['status' => 'ok', 'results' => []]);
@@ -123,8 +161,13 @@ try {
         if (!$includeInactive && $tieneActivo) {
             $sql .= " AND (activo IS NULL OR activo = 1)";
         }
-        if ($stockNegativo) $sql .= ' AND stock < 0';
-        $sql .= " ORDER BY stock ASC, id ASC LIMIT 50";
+        if ($stockNegativo) {
+            $sql .= ' AND stock < 0';
+        }
+        if ($porCompletar) {
+            $sql .= ' AND ' . $condPorCompletar;
+        }
+        $sql .= $porCompletar ? ' ORDER BY id DESC LIMIT 50' : ' ORDER BY stock ASC, id ASC LIMIT 50';
     }
 
     if ($stmt = $conexion->prepare($sql)) {
@@ -148,7 +191,16 @@ try {
         throw new Exception($conexion->error ?: 'Error preparando búsqueda de productos');
     }
 
-    responder_json(['status' => 'ok', 'results' => $productos]);
+    $respuesta = ['status' => 'ok', 'results' => $productos];
+    if ($metaPaginacion !== null) {
+        $respuesta = array_merge($respuesta, $metaPaginacion);
+    } elseif ($q !== '') {
+        $respuesta['total'] = count($productos);
+        $respuesta['pagina'] = 1;
+        $respuesta['por_pagina'] = 50;
+        $respuesta['total_paginas'] = 1;
+    }
+    responder_json($respuesta);
 } catch (Throwable $e) {
     error_log('api/buscar_productos.php: ' . $e->getMessage());
     responder_json(['status' => 'error', 'results' => [], 'message' => 'No se pudo completar la búsqueda']);
