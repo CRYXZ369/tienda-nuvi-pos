@@ -5,6 +5,7 @@ header('Cache-Control: no-cache, no-store, must-revalidate');
 // Iniciar buffering para evitar salida accidental
 ob_start();
 require_once('auth.php');
+session_write_close();
 
 try {
     include("conexion.php");

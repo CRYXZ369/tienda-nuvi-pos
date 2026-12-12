@@ -4,12 +4,6 @@ include("auth.php");
 tienePermiso(['admin', 'supervisor']);
 include("conexion.php");
 require_once("app_header.php");
-
-// Consultamos los productos
-/*$sql = "SELECT * FROM productos ORDER BY id DESC";
-$resultado = mysqli_query($conexion, $sql);
-*/
-$resultado = [];
 ?>
 
 <!DOCTYPE html>

@@ -2,6 +2,8 @@
 
     require_once("auth.php"); // Asegúrate de que auth.php verifique la sesión
     require_once("csrf_utils.php");
+    nuviTokenCsrf();
+    session_write_close();
     require_once("app_header.php");
     $puedeAjustarSaldo = in_array($_SESSION['rol'] ?? '', ['admin', 'supervisor'], true);
     // La información visible en tickets se mantiene local al servidor. El
@@ -559,6 +561,42 @@
             html.nuvi-tema-oscuro .teclado-cobro button { background: #334155; color: #fff; border-color: #94a3b8; }
             .campo-teclado-activo { outline: 3px solid #2563eb; outline-offset: 2px; }
 
+            .metodo-pago-botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px 0; }
+            .metodo-pago-btn {
+                flex: 1 1 120px; padding: 11px 12px; border-radius: 10px; border: 2px solid #cbd5e1;
+                background: #ffffff; color: #1e293b; font-weight: 700; cursor: pointer; text-align: center;
+                transition: all .15s ease;
+            }
+            .metodo-pago-btn:hover { border-color: #60a5fa; }
+            .metodo-pago-btn.activo {
+                border-color: #10b981; background: #ecfdf5; color: #065f46;
+                box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.18);
+            }
+            html.nuvi-tema-oscuro .metodo-pago-btn {
+                background: #1e293b !important; color: #e2e8f0 !important; border-color: #475569 !important;
+            }
+            html.nuvi-tema-oscuro .metodo-pago-btn:hover { border-color: #60a5fa !important; }
+            html.nuvi-tema-oscuro .metodo-pago-btn.activo {
+                background: #0f3a36 !important; color: #ecfdf5 !important; border-color: #10b981 !important;
+            }
+
+            .efectivo-rapido-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+            .efectivo-rapido-btn {
+                flex: 0 1 auto; min-width: 64px; padding: 11px 14px; border-radius: 10px; border: 2px solid #cbd5e1;
+                background: #ffffff; color: #1e293b; font-weight: 700; cursor: pointer; transition: all .15s ease;
+            }
+            .efectivo-rapido-btn:hover { border-color: #60a5fa; }
+            .efectivo-rapido-btn.exacto {
+                flex: 1 1 180px; border-color: #16a34a; background: #16a34a; color: #ffffff;
+            }
+            .efectivo-rapido-btn.exacto:hover { background: #15803d; border-color: #15803d; }
+            html.nuvi-tema-oscuro .efectivo-rapido-btn {
+                background: #1e293b !important; color: #f8fafc !important; border-color: #475569 !important;
+            }
+            html.nuvi-tema-oscuro .efectivo-rapido-btn.exacto {
+                background: #14532d !important; color: #f0fdf4 !important; border-color: #22c55e !important;
+            }
+
             /* El editor se monta fuera del contenedor principal y su contenido
                se genera dinámicamente; estas reglas evitan celdas claras con
                texto claro en el tema oscuro. */
@@ -870,7 +908,14 @@
                 <textarea id="nota-venta" rows="2" placeholder="Ej. Se quedan 3 envases retornables, pago parcial, pedido especial..." style="width: 100%; padding: 10px; font-size: 0.98rem; border: 2px solid #cbd5e1; border-radius: 8px; margin: 8px 0 14px 0; resize: vertical;"></textarea>
 
                 <label><strong>Método de Pago:</strong></label>
-                <select id="metodo-pago" style="width: 100%; padding: 10px; font-size: 1rem; border: 2px solid #3b82f6; border-radius: 5px; margin: 8px 0 14px 0;">
+                <div id="metodo-pago-botones" class="metodo-pago-botones" role="radiogroup" aria-label="Método de pago">
+                    <button type="button" class="metodo-pago-btn activo" data-metodo="efectivo" role="radio" aria-checked="true">💵 Efectivo</button>
+                    <button type="button" class="metodo-pago-btn" data-metodo="tarjeta" role="radio" aria-checked="false">💳 Tarjeta</button>
+                    <button type="button" class="metodo-pago-btn" data-metodo="transferencia" role="radio" aria-checked="false">🏛️ Transferencia</button>
+                    <button type="button" class="metodo-pago-btn" data-metodo="mixto" role="radio" aria-checked="false">🔀 Mixto</button>
+                    <button type="button" class="metodo-pago-btn" data-metodo="otro" role="radio" aria-checked="false">Otro</button>
+                </div>
+                <select id="metodo-pago" hidden aria-hidden="true">
                     <option value="efectivo">Efectivo</option>
                     <option value="tarjeta">Tarjeta</option>
                     <option value="transferencia">Transferencia</option>
@@ -913,6 +958,13 @@
                 <div id="efectivo-recibido-grupo">
                     <label for="pago-con"><strong>Efectivo Recibido ($):</strong></label>
                     <input type="text" id="pago-con" inputmode="none" autocomplete="off" placeholder="0.00" style="width: 100%; padding: 10px; font-size: 1.2rem; border: 2px solid #28a745; border-radius: 5px;">
+                    <div id="efectivo-rapido" class="efectivo-rapido-botones" aria-label="Importes rápidos de efectivo">
+                        <button type="button" class="efectivo-rapido-btn exacto" data-efectivo-rapido="exacto">Pago exacto</button>
+                        <button type="button" class="efectivo-rapido-btn" data-efectivo-rapido="50">$50</button>
+                        <button type="button" class="efectivo-rapido-btn" data-efectivo-rapido="100">$100</button>
+                        <button type="button" class="efectivo-rapido-btn" data-efectivo-rapido="200">$200</button>
+                        <button type="button" class="efectivo-rapido-btn" data-efectivo-rapido="500">$500</button>
+                    </div>
 
                     <p style="font-size: 1.2rem; margin-top: 10px;">
                         <strong id="label-cambio">Pago exacto: </strong>
@@ -1142,10 +1194,12 @@
                     console.log("✅ " + PRODUCTOS_LOCALES.length + " productos cargados.");
                     logLector('Catalogo precargado:', PRODUCTOS_LOCALES.length, 'productos');
                     guardarCatalogoCachePos(productos);
-                    await NuviEmergencia.guardarCatalogo(ID_USUARIO_ACTUAL, <?php echo json_encode((string) ($_SESSION['nombre'] ?? ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>, productos)
-                        .catch(error => console.error('No se pudo preparar la caja de emergencia:', error));
+                    await Promise.allSettled([
+                        NuviEmergencia.guardarCatalogo(ID_USUARIO_ACTUAL, <?php echo json_encode((string) ($_SESSION['nombre'] ?? ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>, productos)
+                            .catch(error => console.error('No se pudo preparar la caja de emergencia:', error)),
+                        nuvi_loadRemoteScores()
+                    ]);
                     revisarAlertasStock(PRODUCTOS_LOCALES);
-                    await nuvi_loadRemoteScores();
                 } catch (e) {
                     console.error("Error en precarga:", e);
                     if (seCargoDesdeCache) {
@@ -2277,6 +2331,7 @@
                 DOM.granTotalSpan.innerText = "0.00";
                 if (DOM.notaVentaInput) DOM.notaVentaInput.value = "";
                 if (DOM.metodoPagoSelect) DOM.metodoPagoSelect.value = "efectivo";
+                if (typeof sincronizarBotonesMetodoPago === 'function') sincronizarBotonesMetodoPago();
                 DOM.pagoConInput.value = "";
                 DOM.pagoMixtoParteInput.value = "";
                 DOM.pagoMixtoEfectivoInput.value = "";
@@ -3738,7 +3793,41 @@
                     nuvi_cargarConfigComisiones(true);
                 }
             });
+            function sincronizarBotonesMetodoPago() {
+                const metodoActual = DOM.metodoPagoSelect ? DOM.metodoPagoSelect.value : 'efectivo';
+                document.querySelectorAll('#metodo-pago-botones .metodo-pago-btn').forEach(btn => {
+                    const activo = btn.dataset.metodo === metodoActual;
+                    btn.classList.toggle('activo', activo);
+                    btn.setAttribute('aria-checked', activo ? 'true' : 'false');
+                });
+            }
+
+            document.querySelectorAll('#metodo-pago-botones .metodo-pago-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!DOM.metodoPagoSelect) return;
+                    const metodo = btn.dataset.metodo || 'efectivo';
+                    DOM.metodoPagoSelect.value = metodo;
+                    sincronizarBotonesMetodoPago();
+                    DOM.metodoPagoSelect.dispatchEvent(new Event('change'));
+                });
+            });
+
+            document.querySelectorAll('#efectivo-rapido [data-efectivo-rapido]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const modo = btn.dataset.efectivoRapido;
+                    if (modo === 'exacto') {
+                        const total = parseFloat(DOM.granTotalSpan?.innerText || '0') || 0;
+                        DOM.pagoConInput.value = total > 0 ? total.toFixed(2) : '0.00';
+                    } else {
+                        DOM.pagoConInput.value = modo;
+                    }
+                    seleccionarCampoTeclado(DOM.pagoConInput);
+                    DOM.pagoConInput.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+            });
+
             DOM.metodoPagoSelect.addEventListener('change', () => {
+                sincronizarBotonesMetodoPago();
                 const esEfectivo = DOM.metodoPagoSelect.value === 'efectivo';
                 const esMixto = DOM.metodoPagoSelect.value === 'mixto';
                 const esTarjeta = DOM.metodoPagoSelect.value === 'tarjeta'

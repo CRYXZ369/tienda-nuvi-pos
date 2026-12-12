@@ -1,5 +1,10 @@
 <?php
 include("auth.php");
+require_once("csrf_utils.php");
+nuviTokenCsrf();
+$nombre_user = $_SESSION['nombre'] ?? '';
+session_write_close();
+
 include("conexion.php");
 require_once("app_header.php");
 require_once("comisiones_terminal.php");
@@ -10,51 +15,6 @@ if (!isset($conexion) || !($conexion instanceof mysqli)) {
     die('Sin conexión a base de datos');
 }
 
-$tieneMetodoPago = false;
-$resMetodoPago = mysqli_query($conexion, "SHOW COLUMNS FROM ventas LIKE 'metodo_pago'");
-if ($resMetodoPago && mysqli_num_rows($resMetodoPago) > 0) {
-    $tieneMetodoPago = true;
-}
-
-$tienePagosVenta = nuviPagosVentaTablaExiste($conexion);
-if ($tieneMetodoPago && $tienePagosVenta) {
-    // Una venta mixta entra en el corte por cada parte real del cobro, no como
-    // el total duplicado en efectivo y tarjeta. Las ventas antiguas, que aún
-    // no tienen renglones en pagos_venta, conservan el cálculo anterior.
-    $exprMetodo = static function (string $metodo, string $fallback): string {
-        return "COALESCE(SUM(CASE
-            WHEN EXISTS (SELECT 1 FROM pagos_venta pvx WHERE pvx.id_venta = ventas.id_venta)
-                THEN COALESCE((SELECT SUM(pv.monto) FROM pagos_venta pv WHERE pv.id_venta = ventas.id_venta AND pv.metodo = '$metodo'), 0)
-            WHEN $fallback THEN total ELSE 0 END), 0)";
-    };
-    $exprEfectivo = $exprMetodo('efectivo', "metodo_pago = 'efectivo' OR metodo_pago IS NULL OR metodo_pago = ''");
-    $exprTarjeta = $exprMetodo('tarjeta', "metodo_pago = 'tarjeta'");
-    $exprTransferencia = $exprMetodo('transferencia', "metodo_pago = 'transferencia'");
-    $exprFiado = $exprMetodo('fiado', "metodo_pago = 'fiado'");
-    $exprOtro = $exprMetodo('otro', "metodo_pago = 'otro'");
-} else {
-    $exprEfectivo = $tieneMetodoPago
-        ? "COALESCE(SUM(CASE WHEN metodo_pago = 'efectivo' OR metodo_pago IS NULL OR metodo_pago = '' THEN total ELSE 0 END), 0)"
-        : "COALESCE(SUM(total), 0)";
-    $exprTarjeta = $tieneMetodoPago ? "COALESCE(SUM(CASE WHEN metodo_pago = 'tarjeta' THEN total ELSE 0 END), 0)" : "0";
-    $exprTransferencia = $tieneMetodoPago ? "COALESCE(SUM(CASE WHEN metodo_pago = 'transferencia' THEN total ELSE 0 END), 0)" : "0";
-    $exprFiado = $tieneMetodoPago ? "COALESCE(SUM(CASE WHEN metodo_pago = 'fiado' THEN total ELSE 0 END), 0)" : "0";
-    $exprOtro = $tieneMetodoPago ? "COALESCE(SUM(CASE WHEN metodo_pago = 'otro' THEN total ELSE 0 END), 0)" : "0";
-}
-$tieneMontoCobradoTarjeta = nuviColumnaExiste($conexion, 'ventas', 'monto_cobrado_tarjeta');
-$tieneRecargoClienteTarjeta = nuviColumnaExiste($conexion, 'ventas', 'recargo_cliente_tarjeta');
-$exprCobradoTerminal = ($tieneMetodoPago && $tieneMontoCobradoTarjeta)
-    ? ($tienePagosVenta
-        ? "COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM pagos_venta pvx WHERE pvx.id_venta = ventas.id_venta) THEN COALESCE((SELECT SUM(CASE WHEN pv.metodo = 'tarjeta' THEN COALESCE(pv.monto_cobrado_tarjeta, pv.monto) ELSE 0 END) FROM pagos_venta pv WHERE pv.id_venta = ventas.id_venta), 0) WHEN metodo_pago = 'tarjeta' THEN COALESCE(monto_cobrado_tarjeta, total) ELSE 0 END), 0)"
-        : "COALESCE(SUM(CASE WHEN metodo_pago = 'tarjeta' THEN COALESCE(monto_cobrado_tarjeta, total) ELSE 0 END), 0)")
-    : $exprTarjeta;
-$exprRecargoClienteTarjeta = ($tieneMetodoPago && $tieneRecargoClienteTarjeta)
-    ? ($tienePagosVenta
-        ? "COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM pagos_venta pvx WHERE pvx.id_venta = ventas.id_venta) THEN COALESCE((SELECT SUM(CASE WHEN pv.metodo = 'tarjeta' THEN pv.recargo_cliente_tarjeta ELSE 0 END) FROM pagos_venta pv WHERE pv.id_venta = ventas.id_venta), 0) WHEN metodo_pago = 'tarjeta' THEN COALESCE(recargo_cliente_tarjeta, 0) ELSE 0 END), 0)"
-        : "COALESCE(SUM(CASE WHEN metodo_pago = 'tarjeta' THEN COALESCE(recargo_cliente_tarjeta, 0) ELSE 0 END), 0)")
-    : "0";
-
-$nombre_user = $_SESSION['nombre'];
 $ventas_efectivo = 0;
 $ventas_tarjeta = 0;
 $ventas_transferencia = 0;
@@ -106,43 +66,23 @@ if (!$fechaBase) {
     $fechaBase = new DateTime();
 }
 
-$sql_ventas = "SELECT
-                COALESCE(SUM(total), 0) AS total_general,
-                $exprEfectivo AS total_efectivo,
-                $exprTarjeta AS total_tarjeta,
-                $exprCobradoTerminal AS total_cobrado_terminal,
-                $exprRecargoClienteTarjeta AS total_recargo_cliente_tarjeta,
-                $exprTransferencia AS total_transferencia,
-                $exprFiado AS total_fiado,
-                $exprOtro AS total_otro
-            FROM ventas
-            WHERE fecha_venta >= '$fechaOperativa 06:00:00'
-              AND fecha_venta < DATE_ADD('$fechaOperativa 06:00:00', INTERVAL 1 DAY)";
-$res_ventas = mysqli_query($conexion, $sql_ventas);
-$ventas_metodo = $res_ventas ? mysqli_fetch_assoc($res_ventas) : [
-    'total_general' => 0,
-    'total_efectivo' => 0,
-    'total_tarjeta' => 0,
-    'total_cobrado_terminal' => 0,
-    'total_recargo_cliente_tarjeta' => 0,
-    'total_transferencia' => 0,
-    'total_fiado' => 0,
-    'total_otro' => 0,
-];
+$desdeOperativoSql = $fechaOperativa . ' 06:00:00';
+$hastaOperativoSql = $fechaBase->modify('+1 day')->format('Y-m-d') . ' 06:00:00';
+$ventas_metodo = nuviConsultarMetodosVentasRango($conexion, $desdeOperativoSql, $hastaOperativoSql, false);
 
-$ventas_generales = (float)($ventas_metodo['total_general'] ?? 0);
-$ventas_efectivo = (float)($ventas_metodo['total_efectivo'] ?? 0);
-$ventas_tarjeta = (float)($ventas_metodo['total_tarjeta'] ?? 0);
-$ventas_cobradas_terminal = (float)($ventas_metodo['total_cobrado_terminal'] ?? 0);
-$recargos_clientes_tarjeta = (float)($ventas_metodo['total_recargo_cliente_tarjeta'] ?? 0);
-$ventas_transferencia = (float)($ventas_metodo['total_transferencia'] ?? 0);
-$ventas_fiado = (float)($ventas_metodo['total_fiado'] ?? 0);
-$ventas_otro = (float)($ventas_metodo['total_otro'] ?? 0);
+$ventas_generales = (float) ($ventas_metodo['total_general'] ?? 0);
+$ventas_efectivo = (float) ($ventas_metodo['efectivo'] ?? 0);
+$ventas_tarjeta = (float) ($ventas_metodo['tarjeta'] ?? 0);
+$ventas_cobradas_terminal = (float) ($ventas_metodo['cobrado_terminal'] ?? 0);
+$recargos_clientes_tarjeta = (float) ($ventas_metodo['recargo_cliente_tarjeta'] ?? 0);
+$ventas_transferencia = (float) ($ventas_metodo['transferencia'] ?? 0);
+$ventas_fiado = (float) ($ventas_metodo['fiado'] ?? 0);
+$ventas_otro = (float) ($ventas_metodo['otro'] ?? 0);
 
 // Patrimonio de mercancía disponible: se muestra separado de las ventas del
 // día para que sirva como referencia al valuar la tienda, sin afectar el corte.
-$tieneActivoProducto = nuviColumnaExiste($conexion, 'productos', 'activo');
-$filtroInventarioActivo = $tieneActivoProducto ? '(activo IS NULL OR activo = 1)' : '1 = 1';
+$colsProductos = nuviColumnasTabla($conexion, 'productos');
+$filtroInventarioActivo = isset($colsProductos['activo']) ? '(activo IS NULL OR activo = 1)' : '1 = 1';
 $inventarioSql = "SELECT
     COUNT(*) AS productos_activos,
     COALESCE(SUM(GREATEST(COALESCE(stock, 0), 0) * COALESCE(precio_compra, 0)), 0) AS valor_costo,
@@ -160,64 +100,6 @@ $inventario = $inventarioRes ? mysqli_fetch_assoc($inventarioRes) : [
 
 if (!$es_edicion) {
     $total_sistema = $ventas_efectivo;
-}
-
-$mesActual = $fechaBase->format('Y-m-01');
-$siguienteMes = (clone $fechaBase)->modify('first day of next month')->format('Y-m-01');
-$mensualSql = "SELECT
-    COUNT(*) AS total_ventas,
-    COALESCE(SUM(total), 0) AS total_ventas_mes,
-    COALESCE(AVG(total), 0) AS ticket_promedio,
-    $exprEfectivo AS efectivo,
-    $exprTarjeta AS tarjeta,
-    $exprTransferencia AS transferencia,
-    $exprFiado AS fiado,
-    $exprOtro AS otro
-    FROM ventas
-    WHERE fecha_venta >= '$mesActual' AND fecha_venta < '$siguienteMes'";
-$mensualRes = mysqli_query($conexion, $mensualSql);
-$mensual = $mensualRes ? mysqli_fetch_assoc($mensualRes) : [
-    'total_ventas' => 0,
-    'total_ventas_mes' => 0,
-    'ticket_promedio' => 0,
-    'efectivo' => 0,
-    'tarjeta' => 0,
-    'transferencia' => 0,
-    'fiado' => 0,
-    'otro' => 0
-];
-
-$ventasDiariasSql = "SELECT DATE(fecha_venta) AS fecha, COALESCE(SUM(total),0) AS total
-    FROM ventas
-    WHERE fecha_venta >= '$mesActual' AND fecha_venta < '$siguienteMes'
-    GROUP BY DATE(fecha_venta)
-    ORDER BY DATE(fecha_venta) ASC";
-$ventasDiariasRes = mysqli_query($conexion, $ventasDiariasSql);
-$ventasDias = [];
-$ventasDiasTotales = [];
-if ($ventasDiariasRes) {
-    while ($fila = mysqli_fetch_assoc($ventasDiariasRes)) {
-        $ventasDias[] = date('d', strtotime($fila['fecha']));
-        $ventasDiasTotales[] = (float)$fila['total'];
-    }
-}
-
-$categoriasSql = "SELECT COALESCE(p.categoria, 'Sin categoría') AS categoria, COUNT(*) AS total
-    FROM ventas v
-    JOIN detalle_ventas dv ON dv.id_venta = v.id_venta
-    JOIN productos p ON p.id = dv.id_producto
-    WHERE v.fecha_venta >= '$mesActual' AND v.fecha_venta < '$siguienteMes'
-    GROUP BY COALESCE(p.categoria, 'Sin categoría')
-    ORDER BY total DESC
-    LIMIT 6";
-$categoriasRes = mysqli_query($conexion, $categoriasSql);
-$categoriasLabels = [];
-$categoriasTotales = [];
-if ($categoriasRes) {
-    while ($fila = mysqli_fetch_assoc($categoriasRes)) {
-        $categoriasLabels[] = $fila['categoria'];
-        $categoriasTotales[] = (int)$fila['total'];
-    }
 }
 ?>
 

@@ -3,7 +3,9 @@ header('Content-Type: application/json');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 ob_start();
 require_once('auth.php');
+session_write_close();
 require_once('comisiones_terminal.php');
+require_once('pagos_venta_utils.php');
 
 function responder_json($payload) {
     $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -22,34 +24,13 @@ try {
         throw new Exception("Error de conexión");
     }
 
-    $tieneMetodoPago = false;
+    $colsVentas = nuviColumnasTabla($conexion, 'ventas');
+    $tieneMetodoPago = isset($colsVentas['metodo_pago']);
     $columnaNota = null;
-    $consultaColumna = mysqli_query($conexion, "SHOW COLUMNS FROM ventas LIKE 'metodo_pago'");
-    if ($consultaColumna && mysqli_num_rows($consultaColumna) > 0) {
-        $tieneMetodoPago = true;
-    }
-    $consultaNotas = mysqli_query($conexion, "SHOW COLUMNS FROM ventas LIKE 'notas'");
-    if ($consultaNotas && mysqli_num_rows($consultaNotas) > 0) {
-        $columnaNota = "v.notas";
-    } else {
-        $consultaNotaVenta = mysqli_query($conexion, "SHOW COLUMNS FROM ventas LIKE 'nota_venta'");
-        if ($consultaNotaVenta && mysqli_num_rows($consultaNotaVenta) > 0) {
-            $columnaNota = "v.nota_venta";
-        } else {
-        $consultaObservaciones = mysqli_query($conexion, "SHOW COLUMNS FROM ventas LIKE 'observaciones'");
-        if ($consultaObservaciones && mysqli_num_rows($consultaObservaciones) > 0) {
-            $columnaNota = "v.observaciones";
-        } else {
-            $consultaNota = mysqli_query($conexion, "SHOW COLUMNS FROM ventas LIKE 'nota'");
-            if ($consultaNota && mysqli_num_rows($consultaNota) > 0) {
-                $columnaNota = "v.nota";
-            } else {
-                $consultaComentario = mysqli_query($conexion, "SHOW COLUMNS FROM ventas LIKE 'comentario'");
-                if ($consultaComentario && mysqli_num_rows($consultaComentario) > 0) {
-                    $columnaNota = "v.comentario";
-                }
-            }
-        }
+    foreach (['notas', 'nota_venta', 'observaciones', 'nota', 'comentario'] as $candidataNota) {
+        if (isset($colsVentas[$candidataNota])) {
+            $columnaNota = 'v.' . $candidataNota;
+            break;
         }
     }
 
@@ -60,11 +41,11 @@ try {
         ? "$columnaNota AS nota_venta"
         : "'' AS nota_venta";
 
-    $tieneComision = nuviColumnaExiste($conexion, 'ventas', 'comision_tarjeta');
-    $tieneMontoNeto = nuviColumnaExiste($conexion, 'ventas', 'monto_neto_tarjeta');
-    $tieneMontoCobrado = nuviColumnaExiste($conexion, 'ventas', 'monto_cobrado_tarjeta');
-    $tieneRecargoCliente = nuviColumnaExiste($conexion, 'ventas', 'recargo_cliente_tarjeta');
-    $tieneTerminalNombre = nuviColumnaExiste($conexion, 'ventas', 'terminal_nombre');
+    $tieneComision = isset($colsVentas['comision_tarjeta']);
+    $tieneMontoNeto = isset($colsVentas['monto_neto_tarjeta']);
+    $tieneMontoCobrado = isset($colsVentas['monto_cobrado_tarjeta']);
+    $tieneRecargoCliente = isset($colsVentas['recargo_cliente_tarjeta']);
+    $tieneTerminalNombre = isset($colsVentas['terminal_nombre']);
     $campoComision = $tieneComision && $tieneMontoNeto
         ? "v.comision_tarjeta, v.monto_neto_tarjeta"
         : "NULL AS comision_tarjeta, NULL AS monto_neto_tarjeta";
@@ -90,17 +71,20 @@ try {
                 $campoTerminalNombre,
                 IFNULL(cat.categorias, 'Sin categoría') AS categorias
             FROM ventas v
-                        LEFT JOIN (
+            LEFT JOIN (
                 SELECT
                     dv.id_venta,
                     GROUP_CONCAT(DISTINCT p.categoria SEPARATOR ', ') AS categorias
                 FROM detalle_ventas dv
+                INNER JOIN ventas v2 ON v2.id_venta = dv.id_venta
                 LEFT JOIN productos p ON dv.id_producto = p.id
+                WHERE v2.fecha_venta >= CURDATE()
+                  AND v2.fecha_venta < CURDATE() + INTERVAL 1 DAY
                 GROUP BY dv.id_venta
             ) cat ON cat.id_venta = v.id_venta
             WHERE v.fecha_venta >= CURDATE()
               AND v.fecha_venta < CURDATE() + INTERVAL 1 DAY
-                        ORDER BY v.fecha_venta DESC, v.id_venta DESC";
+            ORDER BY v.fecha_venta DESC, v.id_venta DESC";
 
     $resultado = mysqli_query($conexion, $sql);
     if (!$resultado) {

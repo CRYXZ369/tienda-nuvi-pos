@@ -9,12 +9,6 @@ require_once('ventas_utils.php');
 require_once('auditoria_utils.php');
 header('Content-Type: application/json');
 
-// Guardamos el código anterior completo por si hace falta restaurarlo.
-/*
-  ORIGEN: Código previo de finalizar_venta.php (comentado). Si se requiere,
-  recuperar desde el historial del repo.
-*/
-
 $data = json_decode(file_get_contents('php://input'), true);
 if (!$data || empty($data['productos']) || !is_array($data['productos'])) {
     echo json_encode(['error' => 'Carrito vacío o datos inválidos']);

@@ -2,6 +2,7 @@
 header('Content-Type: application/json; charset=utf-8');
 ob_start();
 require_once __DIR__ . '/../auth.php';
+session_write_close();
 
 function responder_json($payload) {
     $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -36,6 +37,7 @@ include __DIR__ . '/../conexion.php';
 $q = isset($_GET['q']) ? trim($_GET['q']) : '';
 $includeInactive = isset($_GET['include_inactive']) && $_GET['include_inactive'] == '1' ? true : false;
 $stockNegativo = isset($_GET['stock_negativo']) && $_GET['stock_negativo'] === '1';
+$soloResumen = isset($_GET['resumen']) && $_GET['resumen'] === '1';
 try {
     if (!isset($conexion) || !$conexion) {
         throw new Exception('Sin conexión a base de datos');
@@ -58,6 +60,17 @@ try {
     $camposSelect = "id, nombre, codigo_barras, marca, precio_venta, precio_compra, stock, categoria, unidad_medida";
     if ($tieneActivo) {
         $camposSelect .= ", activo";
+    }
+
+    if ($q === '' && $soloResumen && $stockNegativo) {
+        $sqlCount = "SELECT COUNT(*) AS total FROM productos WHERE stock < 0";
+        if (!$includeInactive && $tieneActivo) {
+            $sqlCount .= " AND (activo IS NULL OR activo = 1)";
+        }
+        $resCount = mysqli_query($conexion, $sqlCount);
+        $filaCount = $resCount ? mysqli_fetch_assoc($resCount) : null;
+        responder_json(['status' => 'ok', 'count' => (int) ($filaCount['total'] ?? 0)]);
+        exit;
     }
 
     if ($q === '') {

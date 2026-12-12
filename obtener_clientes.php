@@ -28,6 +28,7 @@ register_shutdown_function(function () {
 });
 
 require_once('auth.php');
+session_write_close();
 require_once("conexion.php"); // Usamos tu conexión estándar mysqli
 require_once('libreta_utils.php');
 

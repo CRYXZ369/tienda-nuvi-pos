@@ -39,6 +39,7 @@ register_shutdown_function(function () {
 require_once('conexion.php');
 require_once('libreta_utils.php');
 require_once('auth.php');
+session_write_close();
 
 if (!isset($conexion) || !$conexion) {
     nuvi_emitir_json(['error' => 'Sin conexión a base de datos']);

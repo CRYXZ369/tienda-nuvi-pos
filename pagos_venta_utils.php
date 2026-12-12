@@ -10,14 +10,196 @@
 
 function nuviPagosVentaTablaExiste(mysqli $conexion): bool
 {
-    static $existe = null;
-    if ($existe !== null) {
-        return $existe;
+    static $existePorConexion = [];
+    $clave = spl_object_id($conexion);
+    if (array_key_exists($clave, $existePorConexion)) {
+        return $existePorConexion[$clave];
     }
 
     $resultado = mysqli_query($conexion, "SHOW TABLES LIKE 'pagos_venta'");
-    $existe = $resultado instanceof mysqli_result && mysqli_num_rows($resultado) > 0;
-    return $existe;
+    $existePorConexion[$clave] = $resultado instanceof mysqli_result && mysqli_num_rows($resultado) > 0;
+    return $existePorConexion[$clave];
+}
+
+/** @return array<string, bool> */
+function nuviColumnasTabla(mysqli $conexion, string $tabla): array
+{
+    static $columnasPorTabla = [];
+    $clave = spl_object_id($conexion) . ':' . $tabla;
+    if (array_key_exists($clave, $columnasPorTabla)) {
+        return $columnasPorTabla[$clave];
+    }
+
+    $tablaSegura = str_replace('`', '``', $tabla);
+    $resultado = mysqli_query($conexion, "SHOW COLUMNS FROM `{$tablaSegura}`");
+    $columnas = [];
+    if ($resultado instanceof mysqli_result) {
+        while ($fila = mysqli_fetch_assoc($resultado)) {
+            if (!empty($fila['Field'])) {
+                $columnas[(string) $fila['Field']] = true;
+            }
+        }
+    }
+    return $columnasPorTabla[$clave] = $columnas;
+}
+
+/**
+ * Resume totales de ventas por método de pago en el rango [desdeSql, hastaSql)
+ * usando un único LEFT JOIN preagregado sobre pagos_venta en lugar de
+ * subconsultas correlacionadas por fila.
+ *
+ * @return array<string, mixed>
+ */
+function nuviConsultarMetodosVentasRango(
+    mysqli $conexion,
+    string $desdeSql,
+    string $hastaSql,
+    bool $agruparPorDiaOperativo = false
+): array {
+    $vacio = [
+        'total_general' => 0.0,
+        'efectivo' => 0.0,
+        'tarjeta' => 0.0,
+        'cobrado_terminal' => 0.0,
+        'recargo_cliente_tarjeta' => 0.0,
+        'transferencia' => 0.0,
+        'fiado' => 0.0,
+        'otro' => 0.0,
+    ];
+
+    $colsVentas = nuviColumnasTabla($conexion, 'ventas');
+    $tieneMetodoPago = isset($colsVentas['metodo_pago']);
+    $tieneMontoCobradoTarjeta = isset($colsVentas['monto_cobrado_tarjeta']);
+    $tieneRecargoClienteTarjeta = isset($colsVentas['recargo_cliente_tarjeta']);
+    $tienePagosVenta = $tieneMetodoPago && nuviPagosVentaTablaExiste($conexion);
+
+    $exprCobradoFallback = $tieneMontoCobradoTarjeta ? 'COALESCE(v.monto_cobrado_tarjeta, v.total)' : 'v.total';
+    $exprRecargoFallback = $tieneRecargoClienteTarjeta ? 'COALESCE(v.recargo_cliente_tarjeta, 0)' : '0';
+
+    $joinPagos = '';
+    if ($tienePagosVenta) {
+        $colsPagos = nuviColumnasTabla($conexion, 'pagos_venta');
+        $pvCobrado = isset($colsPagos['monto_cobrado_tarjeta'])
+            ? "SUM(CASE WHEN pv.metodo = 'tarjeta' THEN COALESCE(pv.monto_cobrado_tarjeta, pv.monto) ELSE 0 END)"
+            : "SUM(CASE WHEN pv.metodo = 'tarjeta' THEN pv.monto ELSE 0 END)";
+        $pvRecargo = isset($colsPagos['recargo_cliente_tarjeta'])
+            ? "SUM(CASE WHEN pv.metodo = 'tarjeta' THEN pv.recargo_cliente_tarjeta ELSE 0 END)"
+            : '0';
+
+        $joinPagos = "LEFT JOIN (
+            SELECT
+                pv.id_venta,
+                SUM(CASE WHEN pv.metodo = 'efectivo' THEN pv.monto ELSE 0 END) AS efectivo,
+                SUM(CASE WHEN pv.metodo = 'tarjeta' THEN pv.monto ELSE 0 END) AS tarjeta,
+                {$pvCobrado} AS cobrado_terminal,
+                {$pvRecargo} AS recargo_cliente_tarjeta,
+                SUM(CASE WHEN pv.metodo = 'transferencia' THEN pv.monto ELSE 0 END) AS transferencia,
+                SUM(CASE WHEN pv.metodo = 'fiado' THEN pv.monto ELSE 0 END) AS fiado,
+                SUM(CASE WHEN pv.metodo = 'otro' THEN pv.monto ELSE 0 END) AS otro
+            FROM pagos_venta pv
+            INNER JOIN ventas v2 ON v2.id_venta = pv.id_venta
+            WHERE v2.fecha_venta >= ? AND v2.fecha_venta < ?
+            GROUP BY pv.id_venta
+        ) pg ON pg.id_venta = v.id_venta";
+
+        $exprEfectivo = "COALESCE(SUM(CASE WHEN pg.id_venta IS NOT NULL THEN pg.efectivo WHEN v.metodo_pago = 'efectivo' OR v.metodo_pago IS NULL OR v.metodo_pago = '' THEN v.total ELSE 0 END), 0)";
+        $exprTarjeta = "COALESCE(SUM(CASE WHEN pg.id_venta IS NOT NULL THEN pg.tarjeta WHEN v.metodo_pago = 'tarjeta' THEN v.total ELSE 0 END), 0)";
+        $exprCobradoTerminal = "COALESCE(SUM(CASE WHEN pg.id_venta IS NOT NULL THEN pg.cobrado_terminal WHEN v.metodo_pago = 'tarjeta' THEN {$exprCobradoFallback} ELSE 0 END), 0)";
+        $exprRecargo = "COALESCE(SUM(CASE WHEN pg.id_venta IS NOT NULL THEN pg.recargo_cliente_tarjeta WHEN v.metodo_pago = 'tarjeta' THEN {$exprRecargoFallback} ELSE 0 END), 0)";
+        $exprTransferencia = "COALESCE(SUM(CASE WHEN pg.id_venta IS NOT NULL THEN pg.transferencia WHEN v.metodo_pago = 'transferencia' THEN v.total ELSE 0 END), 0)";
+        $exprFiado = "COALESCE(SUM(CASE WHEN pg.id_venta IS NOT NULL THEN pg.fiado WHEN v.metodo_pago = 'fiado' THEN v.total ELSE 0 END), 0)";
+        $exprOtro = "COALESCE(SUM(CASE WHEN pg.id_venta IS NOT NULL THEN pg.otro WHEN v.metodo_pago = 'otro' THEN v.total ELSE 0 END), 0)";
+    } elseif ($tieneMetodoPago) {
+        $exprEfectivo = "COALESCE(SUM(CASE WHEN v.metodo_pago = 'efectivo' OR v.metodo_pago IS NULL OR v.metodo_pago = '' THEN v.total ELSE 0 END), 0)";
+        $exprTarjeta = "COALESCE(SUM(CASE WHEN v.metodo_pago = 'tarjeta' THEN v.total ELSE 0 END), 0)";
+        $exprCobradoTerminal = "COALESCE(SUM(CASE WHEN v.metodo_pago = 'tarjeta' THEN {$exprCobradoFallback} ELSE 0 END), 0)";
+        $exprRecargo = "COALESCE(SUM(CASE WHEN v.metodo_pago = 'tarjeta' THEN {$exprRecargoFallback} ELSE 0 END), 0)";
+        $exprTransferencia = "COALESCE(SUM(CASE WHEN v.metodo_pago = 'transferencia' THEN v.total ELSE 0 END), 0)";
+        $exprFiado = "COALESCE(SUM(CASE WHEN v.metodo_pago = 'fiado' THEN v.total ELSE 0 END), 0)";
+        $exprOtro = "COALESCE(SUM(CASE WHEN v.metodo_pago = 'otro' THEN v.total ELSE 0 END), 0)";
+    } else {
+        $exprEfectivo = 'COALESCE(SUM(v.total), 0)';
+        $exprTarjeta = '0';
+        $exprCobradoTerminal = '0';
+        $exprRecargo = '0';
+        $exprTransferencia = '0';
+        $exprFiado = '0';
+        $exprOtro = '0';
+    }
+
+    $selectFecha = $agruparPorDiaOperativo ? 'DATE(DATE_SUB(v.fecha_venta, INTERVAL 6 HOUR)) AS fecha_operativa,' : '';
+    $groupBy = $agruparPorDiaOperativo ? 'GROUP BY DATE(DATE_SUB(v.fecha_venta, INTERVAL 6 HOUR))' : '';
+
+    $sql = "SELECT
+                {$selectFecha}
+                COALESCE(SUM(v.total), 0) AS total_general,
+                {$exprEfectivo} AS efectivo,
+                {$exprTarjeta} AS tarjeta,
+                {$exprCobradoTerminal} AS cobrado_terminal,
+                {$exprRecargo} AS recargo_cliente_tarjeta,
+                {$exprTransferencia} AS transferencia,
+                {$exprFiado} AS fiado,
+                {$exprOtro} AS otro
+            FROM ventas v
+            {$joinPagos}
+            WHERE v.fecha_venta >= ? AND v.fecha_venta < ?
+            {$groupBy}";
+
+    $stmt = mysqli_prepare($conexion, $sql);
+    if (!$stmt) {
+        throw new RuntimeException('No se pudo preparar el resumen de métodos: ' . mysqli_error($conexion));
+    }
+
+    if ($tienePagosVenta) {
+        mysqli_stmt_bind_param($stmt, 'ssss', $desdeSql, $hastaSql, $desdeSql, $hastaSql);
+    } else {
+        mysqli_stmt_bind_param($stmt, 'ss', $desdeSql, $hastaSql);
+    }
+
+    if (!mysqli_stmt_execute($stmt)) {
+        $error = mysqli_stmt_error($stmt);
+        mysqli_stmt_close($stmt);
+        throw new RuntimeException('No se pudo consultar el resumen de métodos: ' . $error);
+    }
+
+    $resultado = mysqli_stmt_get_result($stmt);
+    if (!$agruparPorDiaOperativo) {
+        $fila = $resultado ? mysqli_fetch_assoc($resultado) : null;
+        mysqli_stmt_close($stmt);
+        if (!$fila) {
+            return $vacio;
+        }
+        return [
+            'total_general' => (float) ($fila['total_general'] ?? 0),
+            'efectivo' => (float) ($fila['efectivo'] ?? 0),
+            'tarjeta' => (float) ($fila['tarjeta'] ?? 0),
+            'cobrado_terminal' => (float) ($fila['cobrado_terminal'] ?? 0),
+            'recargo_cliente_tarjeta' => (float) ($fila['recargo_cliente_tarjeta'] ?? 0),
+            'transferencia' => (float) ($fila['transferencia'] ?? 0),
+            'fiado' => (float) ($fila['fiado'] ?? 0),
+            'otro' => (float) ($fila['otro'] ?? 0),
+        ];
+    }
+
+    $porFecha = [];
+    while ($resultado && ($fila = mysqli_fetch_assoc($resultado))) {
+        $fecha = (string) ($fila['fecha_operativa'] ?? '');
+        if ($fecha === '') {
+            continue;
+        }
+        $porFecha[$fecha] = [
+            'total_general' => (float) ($fila['total_general'] ?? 0),
+            'efectivo' => (float) ($fila['efectivo'] ?? 0),
+            'tarjeta' => (float) ($fila['tarjeta'] ?? 0),
+            'cobrado_terminal' => (float) ($fila['cobrado_terminal'] ?? 0),
+            'recargo_cliente_tarjeta' => (float) ($fila['recargo_cliente_tarjeta'] ?? 0),
+            'transferencia' => (float) ($fila['transferencia'] ?? 0),
+            'fiado' => (float) ($fila['fiado'] ?? 0),
+            'otro' => (float) ($fila['otro'] ?? 0),
+        ];
+    }
+    mysqli_stmt_close($stmt);
+    return $porFecha;
 }
 
 function nuviAsegurarTablaPagosVenta(mysqli $conexion): void

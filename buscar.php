@@ -5,6 +5,7 @@
 // ============================================
 header('Content-Type: application/json');
 require_once('auth.php');
+session_write_close();
 require_once("conexion.php");
 
 $tipo = $_GET['tipo'] ?? 'producto'; // 'producto' o 'granel'

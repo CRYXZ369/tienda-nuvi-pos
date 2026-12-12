@@ -2,6 +2,7 @@
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 require_once('auth.php');
+session_write_close();
 require_once('conexion.php');
 require_once('impresion_ticket_utils.php');
 

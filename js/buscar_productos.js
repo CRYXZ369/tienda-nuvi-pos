@@ -7,8 +7,10 @@ const RENDER_BATCH_SIZE = 120;
 let renderToken = 0;
 const FETCH_TIMEOUT_MS = 6000;
 const INVENTARIO_CACHE_KEY = 'cache_buscar_productos_v2';
+const INVENTARIO_CACHE_TTL_MS = 20000;
 let inventarioSearchRevision = 0;
 let mostrarSoloStockNegativo = false;
+const productosPorIdInventario = new Map();
 const INVENTARIO_LONGITUDES_CODIGO = [8, 12, 13, 14];
 const INVENTARIO_INTERVALO_LECTOR_BLUETOOTH_MS = 260;
 const INVENTARIO_ESPERA_LECTOR_MS = 85;
@@ -283,7 +285,10 @@ document.addEventListener('DOMContentLoaded', () => {
         cargarProductosInventario();
     });
 
-    input.addEventListener('keyup', function() {
+    input.addEventListener('keyup', function(evento) {
+        if (evento && ['Shift', 'Control', 'Alt', 'Meta', 'Escape', 'Tab', 'CapsLock', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(evento.key)) {
+            return;
+        }
         clearTimeout(timeout);
 
         const originalPlaceholder = this.placeholder || '';
@@ -302,9 +307,6 @@ document.addEventListener('DOMContentLoaded', () => {
             controller = new AbortController();
             const signal = controller.signal;
 
-            // Indicador simple: cambiar placeholder mientras se busca
-            this.placeholder = 'Buscando...';
-
             const revisionActual = ++inventarioSearchRevision;
             try {
                 // Chequear cache local primero (exact match)
@@ -322,8 +324,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             toShow = (cached.results || []).filter(p => !(p.activo !== undefined && (p.activo === '0' || p.activo === 0 || p.activo === 'false')));
                         }
                         renderizarTabla(ordenarResultadosInventario(toShow, query));
+                        if (cached.ts && (Date.now() - cached.ts) < INVENTARIO_CACHE_TTL_MS) {
+                            return restorePlaceholder(this, originalPlaceholder);
+                        }
                     }
-                } else if (!mostrarSoloStockNegativo) {
+                } else if (!mostrarSoloStockNegativo && cache.queries) {
                     // If we have prefix entries, try to show quick local matches
                     const prefixMatches = Object.keys(cache.queries).filter(k => query.startsWith(k)).slice(-5);
                     for (const k of prefixMatches) {
@@ -337,6 +342,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
                     }
                 }
+
+                // Indicador simple: cambiar placeholder mientras se consulta al servidor
+                this.placeholder = 'Buscando...';
 
                 const includeQuery = (window && window.BUSCAR_INCLUDE_INACTIVE) ? '&include_inactive=1' : '';
                 const filtroStock = mostrarSoloStockNegativo ? '&stock_negativo=1' : '';
@@ -436,11 +444,13 @@ async function actualizarAvisoStockNegativo() {
     const aviso = document.getElementById('avisoStockNegativo');
     if (!aviso) return;
     try {
-        const respuesta = await fetchWithTimeout('api/buscar_productos.php?stock_negativo=1');
+        const respuesta = await fetchWithTimeout('api/buscar_productos.php?stock_negativo=1&resumen=1');
         if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
         const datos = await respuesta.json();
-        if (datos.status !== 'ok' || !Array.isArray(datos.results)) throw new Error(datos.message || 'Respuesta inválida');
-        const cantidad = datos.results.length;
+        const cantidad = typeof datos.count === 'number'
+            ? datos.count
+            : (Array.isArray(datos.results) ? datos.results.length : null);
+        if (datos.status !== 'ok' || cantidad === null) throw new Error(datos.message || 'Respuesta inválida');
         aviso.textContent = cantidad
             ? `${cantidad} producto(s) tienen existencias negativas. Revisa y actualiza su inventario.`
             : '';
@@ -452,17 +462,73 @@ async function actualizarAvisoStockNegativo() {
     }
 }
 
+function enlazarEventosTablaInventario(tbody) {
+    if (!tbody || tbody.dataset.eventosDelegados === '1') return;
+    tbody.dataset.eventosDelegados = '1';
+
+    tbody.addEventListener('focusin', (evento) => {
+        const td = evento.target instanceof Element ? evento.target.closest('td[data-col="stock"]') : null;
+        if (td && td.dataset.stockGuardado !== undefined) {
+            td.textContent = td.dataset.stockGuardado;
+        }
+    });
+
+    tbody.addEventListener('focusout', (evento) => {
+        const td = evento.target instanceof Element ? evento.target.closest('td[data-col]') : null;
+        if (!td) return;
+        const fila = td.closest('tr[data-id]');
+        const id = Number(fila?.dataset.id || 0);
+        const columna = td.dataset.col;
+        if (!id || !columna) return;
+        guardarEdicion(td, id, columna);
+        if (columna === 'precio_compra') {
+            actualizarEtiquetaSugerida(fila, td);
+        }
+    });
+
+    tbody.addEventListener('click', (evento) => {
+        const boton = evento.target instanceof Element ? evento.target.closest('button[data-accion]') : null;
+        if (!boton) return;
+        const fila = boton.closest('tr[data-id]');
+        const id = Number(fila?.dataset.id || 0);
+        const producto = productosPorIdInventario.get(String(id));
+        if (!fila || !id) return;
+
+        const accion = boton.dataset.accion;
+        if (accion === 'codigo') {
+            const tdCod = fila.querySelector('.col-codigo');
+            if (tdCod && producto) abrirEditorCodigoBarras(producto, tdCod, fila);
+        } else if (accion === 'toggle') {
+            toggleActivo(id, fila, boton);
+        } else if (accion === 'eliminar') {
+            eliminarProducto(id, fila);
+        } else if (accion === 'margen') {
+            const margen = Number(boton.dataset.margen || 0);
+            const tdCompra = fila.querySelector('td[data-col="precio_compra"]');
+            const tdVenta = fila.querySelector('td[data-col="precio_venta"]');
+            if (margen > 0 && tdCompra && tdVenta) {
+                aplicarMargenInventario(fila, tdCompra, tdVenta, id, margen);
+            }
+        }
+    });
+}
+
 // RENDERIZADO DE TABLA, EDICIÓN INLINE Y ORDENAMIENTO
 function renderizarTabla(productos) {
     const tbody = document.getElementById('cuerpoTabla');
     if (!tbody) return;
+    enlazarEventosTablaInventario(tbody);
     tbody.innerHTML = '';
-    window.productosInventario = Array.isArray(productos) ? productos.slice() : [];
+    const lista = Array.isArray(productos) ? productos.slice() : [];
+    window.productosInventario = lista;
+    productosPorIdInventario.clear();
+    lista.forEach(p => productosPorIdInventario.set(String(p.id), p));
 
     const currentRenderToken = ++renderToken;
 
     function buildRow(p) {
         const fila = document.createElement('tr');
+        fila.dataset.id = String(p.id);
         fila.dataset.unidad = p.unidad_medida || 'pza';
         if (p.activo !== undefined && (p.activo === '0' || p.activo === 0 || p.activo === 'false')) {
             fila.style.opacity = '0.5';
@@ -481,57 +547,49 @@ function renderizarTabla(productos) {
         const tdNombre = document.createElement('td');
         tdNombre.className = 'col-nombre-unidad';
         tdNombre.dataset.unidad = p.unidad_medida || 'pza';
+        tdNombre.dataset.col = 'nombre';
         tdNombre.contentEditable = true;
         tdNombre.textContent = p.nombre || '';
-        tdNombre.addEventListener('blur', () => guardarEdicion(tdNombre, p.id, 'nombre'));
         fila.appendChild(tdNombre);
 
         const tdMarca = document.createElement('td');
         tdMarca.className = 'col-marca';
+        tdMarca.dataset.col = 'marca';
         tdMarca.contentEditable = true;
         tdMarca.title = 'Marca, empresa o proveedor habitual';
         tdMarca.textContent = p.marca || '';
-        tdMarca.addEventListener('blur', () => guardarEdicion(tdMarca, p.id, 'marca'));
         fila.appendChild(tdMarca);
 
         const tdPrecioV = document.createElement('td');
+        tdPrecioV.dataset.col = 'precio_venta';
         tdPrecioV.contentEditable = true;
         tdPrecioV.textContent = formatearPrecioInventario(p.precio_venta !== undefined ? p.precio_venta : (p.precio || '0'));
         tdPrecioV.title = `Precio por ${p.unidad_medida || 'pza'}`;
-        tdPrecioV.addEventListener('blur', () => guardarEdicion(tdPrecioV, p.id, 'precio_venta'));
         fila.appendChild(tdPrecioV);
 
         const tdPrecioC = document.createElement('td');
+        tdPrecioC.dataset.col = 'precio_compra';
         tdPrecioC.contentEditable = true;
         tdPrecioC.textContent = p.precio_compra !== undefined && p.precio_compra !== null && p.precio_compra !== ''
             ? formatearPrecioInventario(p.precio_compra)
             : '';
         tdPrecioC.title = `Costo por ${p.unidad_medida || 'pza'}`;
-        tdPrecioC.addEventListener('blur', () => {
-            guardarEdicion(tdPrecioC, p.id, 'precio_compra');
-            // Cambiar el costo no debe alterar el precio de venta: el cajero
-            // decide si aplica uno de los márgenes con los botones explícitos.
-            actualizarEtiquetaSugerida(fila, tdPrecioC);
-        });
         fila.appendChild(tdPrecioC);
 
         const tdStock = document.createElement('td');
+        tdStock.dataset.col = 'stock';
         tdStock.contentEditable = true;
         tdStock.textContent = p.stock !== undefined ? p.stock : '';
         tdStock.title = `Stock registrado en ${p.unidad_medida || 'pza'}`;
-        tdStock.addEventListener('focus', () => {
-            tdStock.textContent = tdStock.dataset.stockGuardado;
-        });
-        tdStock.addEventListener('blur', () => guardarEdicion(tdStock, p.id, 'stock'));
         const stockNum = parseFloat(p.stock) || 0;
         updateStockVisual(tdStock, stockNum);
         fila.appendChild(tdStock);
 
         const tdCategoria = document.createElement('td');
         tdCategoria.className = 'col-categoria';
+        tdCategoria.dataset.col = 'categoria';
         tdCategoria.contentEditable = true;
         tdCategoria.textContent = p.categoria || '';
-        tdCategoria.addEventListener('blur', () => guardarEdicion(tdCategoria, p.id, 'categoria'));
         fila.appendChild(tdCategoria);
 
         const tdAcc = document.createElement('td');
@@ -541,20 +599,22 @@ function renderizarTabla(productos) {
         btnCodigo.textContent = 'Código';
         btnCodigo.title = 'Editar o escanear código de barras';
         btnCodigo.className = 'btn-toggle';
+        btnCodigo.dataset.accion = 'codigo';
         btnCodigo.style.marginRight = '8px';
-        btnCodigo.addEventListener('click', () => abrirEditorCodigoBarras(p, tdCod, fila));
 
         const btnToggle = document.createElement('button');
+        btnToggle.type = 'button';
         btnToggle.textContent = (p.activo === '0' || p.activo === 0) ? 'Reactivar' : 'Pausar';
         btnToggle.style.marginRight = '8px';
         btnToggle.className = 'btn-toggle';
-        btnToggle.addEventListener('click', () => toggleActivo(p.id, fila, btnToggle));
+        btnToggle.dataset.accion = 'toggle';
 
         const btnEliminar = document.createElement('button');
+        btnEliminar.type = 'button';
         btnEliminar.textContent = 'Eliminar';
         btnEliminar.className = 'btn-eliminar';
+        btnEliminar.dataset.accion = 'eliminar';
         btnEliminar.style.marginLeft = '4px';
-        btnEliminar.addEventListener('click', () => eliminarProducto(p.id, fila));
 
         const margenTools = document.createElement('div');
         margenTools.className = 'margen-tools';
@@ -585,11 +645,12 @@ function renderizarTabla(productos) {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'btn-toggle';
+            b.dataset.accion = 'margen';
+            b.dataset.margen = String(margen);
             b.style.padding = '6px 8px';
             b.style.fontSize = '0.78rem';
             b.style.fontWeight = '700';
             b.textContent = `+${margen}%`;
-            b.addEventListener('click', () => aplicarMargenInventario(fila, tdPrecioC, tdPrecioV, p.id, margen));
             margenBtnsWrap.appendChild(b);
         });
         margenTools.appendChild(margenBtnsWrap);
@@ -608,15 +669,15 @@ function renderizarTabla(productos) {
     function renderBatch(startIndex) {
         if (currentRenderToken !== renderToken) return;
         const fragment = document.createDocumentFragment();
-        const endIndex = Math.min(startIndex + RENDER_BATCH_SIZE, productos.length);
+        const endIndex = Math.min(startIndex + RENDER_BATCH_SIZE, lista.length);
 
         for (let i = startIndex; i < endIndex; i++) {
-            fragment.appendChild(buildRow(productos[i]));
+            fragment.appendChild(buildRow(lista[i]));
         }
 
         tbody.appendChild(fragment);
 
-        if (endIndex < productos.length) {
+        if (endIndex < lista.length) {
             requestAnimationFrame(() => renderBatch(endIndex));
         }
     }
@@ -784,6 +845,8 @@ async function guardarCodigoBarrasInventario() {
         window.productosInventario = (window.productosInventario || []).map(producto =>
             Number(producto.id) === activo.id ? { ...producto, codigo_barras: codigo } : producto
         );
+        const prodActual = productosPorIdInventario.get(String(activo.id));
+        if (prodActual) prodActual.codigo_barras = codigo;
         try {
             const cache = JSON.parse(localStorage.getItem(INVENTARIO_CACHE_KEY) || '{}');
             Object.keys(cache.queries || {}).forEach(consulta => {

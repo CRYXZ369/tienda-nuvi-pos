@@ -7,6 +7,7 @@ if (!in_array($_SESSION['rol'] ?? '', ['admin', 'supervisor'], true)) {
     echo json_encode(['success' => false, 'message' => 'No tienes permiso para consultar inventario crítico']);
     exit;
 }
+session_write_close();
 
 if (!$conexion) {
     echo json_encode(['success' => false, 'message' => 'Sin conexión a base de datos']);

@@ -4,6 +4,7 @@ require_once('auth.php');
 require_once('conexion.php');
 
 $id_usuario = intval($_SESSION['id_usuario'] ?? 0);
+session_write_close();
 if ($id_usuario <= 0) {
     echo json_encode(['error' => 'Usuario no autenticado']);
     exit;

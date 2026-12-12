@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 require_once('auth.php');
+session_write_close();
 require_once("conexion.php");
 require_once("comisiones_terminal.php");
 
