@@ -41,19 +41,45 @@ try {
     Write-Host "  Carpeta destino: $AppRoot"
     Write-Host ''
 
-    $adminName = Read-Host 'Nombre del administrador'
-    $adminLastName = Read-Host 'Apellidos del administrador'
-    $adminUser = Read-Host 'Usuario administrador [admin]'
-    if (!$adminUser) { $adminUser = 'admin' }
-    $adminSecure = Read-Host 'Contraseña del administrador (mínimo 12 caracteres)' -AsSecureString
-    $adminPassword = ConvertFrom-SecureStringPlain $adminSecure
-    $confirmSecure = Read-Host 'Confirma la contraseña' -AsSecureString
-    $adminConfirm = ConvertFrom-SecureStringPlain $confirmSecure
-    $adminPasswordBytes = [Text.Encoding]::UTF8.GetByteCount($adminPassword)
-    if (!$adminName -or !$adminLastName -or $adminName.Length -gt 50 -or $adminLastName.Length -gt 50 -or
-        $adminUser -notmatch '^[A-Za-z0-9._-]{3,30}$' -or $adminPassword -ne $adminConfirm -or
-        $adminPasswordBytes -lt 12 -or $adminPasswordBytes -gt 72) {
-        throw 'Revisa los nombres, el usuario y la contraseña (12-72 bytes). No se creó la base.'
+    while ($true) {
+        $adminName = (Read-Host 'Nombre del administrador [Administrador]').Trim()
+        if (!$adminName) { $adminName = 'Administrador' }
+        if ($adminName.Length -le 50) { break }
+        Write-Host 'El nombre debe tener hasta 50 caracteres. Inténtalo de nuevo.' -ForegroundColor Yellow
+    }
+    while ($true) {
+        $adminLastName = (Read-Host 'Apellidos del administrador [Nuvi]').Trim()
+        if (!$adminLastName) { $adminLastName = 'Nuvi' }
+        if ($adminLastName.Length -le 50) { break }
+        Write-Host 'Los apellidos deben tener hasta 50 caracteres. Inténtalo de nuevo.' -ForegroundColor Yellow
+    }
+    while ($true) {
+        $adminUser = (Read-Host 'Usuario administrador [admin]').Trim()
+        if (!$adminUser) { $adminUser = 'admin' }
+        if ($adminUser -match '^[A-Za-z0-9._-]{3,30}$') { break }
+        Write-Host 'Usa de 3 a 30 caracteres (letras, números, ".", "_" o "-"). Inténtalo de nuevo.' -ForegroundColor Yellow
+    }
+    while ($true) {
+        $adminSecure = Read-Host 'Contraseña del administrador (mínimo 12 caracteres, no se muestra al escribir)' -AsSecureString
+        $adminPassword = ConvertFrom-SecureStringPlain $adminSecure
+        $adminPasswordBytes = [Text.Encoding]::UTF8.GetByteCount($adminPassword)
+        if ($adminPassword.Length -lt 12 -or $adminPasswordBytes -lt 12) {
+            Write-Host "Solo se recibieron $($adminPassword.Length) caracteres (el mínimo son 12). Inténtalo de nuevo." -ForegroundColor Yellow
+            continue
+        }
+        if ($adminPasswordBytes -gt 72) {
+            Write-Host 'La contraseña supera 72 bytes. Usa una más corta e inténtalo de nuevo.' -ForegroundColor Yellow
+            continue
+        }
+        Write-Host "Recibidos $($adminPassword.Length) caracteres." -ForegroundColor Green
+        $confirmSecure = Read-Host 'Confirma la contraseña' -AsSecureString
+        $adminConfirm = ConvertFrom-SecureStringPlain $confirmSecure
+        if ($adminPassword -ne $adminConfirm) {
+            Write-Host "Las contraseñas no coinciden (primera: $($adminPassword.Length) caracteres, confirmación: $($adminConfirm.Length) caracteres). Inténtalo de nuevo." -ForegroundColor Yellow
+            continue
+        }
+        Write-Host 'Contraseña confirmada.' -ForegroundColor Green
+        break
     }
 
     $secureRoot = Read-Host 'Contraseña root de MySQL en XAMPP (Enter si sigue vacía)' -AsSecureString

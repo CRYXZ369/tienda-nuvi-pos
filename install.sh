@@ -54,25 +54,76 @@ if [[ "$DISTRO" == 'fedora' ]]; then
 fi
 systemctl enable --now "${SERVICIOS[@]}"
 
-read -r -p 'Nombre del administrador [Administrador]: ' ADMIN_NOMBRE
-ADMIN_NOMBRE="${ADMIN_NOMBRE:-Administrador}"
-read -r -p 'Apellidos [Nuvi]: ' ADMIN_APELLIDOS
-ADMIN_APELLIDOS="${ADMIN_APELLIDOS:-Nuvi}"
-read -r -p 'Usuario administrador [admin]: ' ADMIN_USUARIO
-ADMIN_USUARIO="${ADMIN_USUARIO:-admin}"
-read -r -s -p 'Contraseña (mínimo 12 caracteres): ' ADMIN_PASSWORD
-printf '\n'
-read -r -s -p 'Confirma la contraseña: ' ADMIN_PASSWORD_CONFIRM
-printf '\n'
-if [[ "$ADMIN_PASSWORD" != "$ADMIN_PASSWORD_CONFIRM" || ${#ADMIN_PASSWORD} -lt 12 ]]; then
-    printf 'Las contraseñas no coinciden o tienen menos de 12 caracteres.\n' >&2
-    exit 1
-fi
-PASSWORD_BYTES="$(LC_ALL=C printf '%s' "$ADMIN_PASSWORD" | wc -c)"
-if [[ ! "$ADMIN_USUARIO" =~ ^[A-Za-z0-9._-]{3,30}$ || ${#ADMIN_NOMBRE} -gt 50 || ${#ADMIN_APELLIDOS} -gt 50 || "$PASSWORD_BYTES" -gt 72 ]]; then
-    printf 'Nombre o usuario inválido, o la contraseña supera 72 bytes.\n' >&2
-    exit 1
-fi
+while true; do
+    if ! IFS= read -r -p 'Nombre del administrador [Administrador]: ' ADMIN_NOMBRE; then
+        printf '\nEntrada cancelada.\n' >&2
+        exit 1
+    fi
+    ADMIN_NOMBRE="${ADMIN_NOMBRE%$'\r'}"
+    ADMIN_NOMBRE="${ADMIN_NOMBRE:-Administrador}"
+    if [[ ${#ADMIN_NOMBRE} -ge 1 && ${#ADMIN_NOMBRE} -le 50 ]]; then
+        break
+    fi
+    printf '⚠ El nombre debe tener entre 1 y 50 caracteres. Inténtalo de nuevo.\n' >&2
+done
+
+while true; do
+    if ! IFS= read -r -p 'Apellidos [Nuvi]: ' ADMIN_APELLIDOS; then
+        printf '\nEntrada cancelada.\n' >&2
+        exit 1
+    fi
+    ADMIN_APELLIDOS="${ADMIN_APELLIDOS%$'\r'}"
+    ADMIN_APELLIDOS="${ADMIN_APELLIDOS:-Nuvi}"
+    if [[ ${#ADMIN_APELLIDOS} -ge 1 && ${#ADMIN_APELLIDOS} -le 50 ]]; then
+        break
+    fi
+    printf '⚠ Los apellidos deben tener entre 1 y 50 caracteres. Inténtalo de nuevo.\n' >&2
+done
+
+while true; do
+    if ! IFS= read -r -p 'Usuario administrador [admin]: ' ADMIN_USUARIO; then
+        printf '\nEntrada cancelada.\n' >&2
+        exit 1
+    fi
+    ADMIN_USUARIO="${ADMIN_USUARIO%$'\r'}"
+    ADMIN_USUARIO="${ADMIN_USUARIO:-admin}"
+    if [[ "$ADMIN_USUARIO" =~ ^[A-Za-z0-9._-]{3,30}$ ]]; then
+        break
+    fi
+    printf '⚠ Usa de 3 a 30 caracteres (letras, números, ".", "_" o "-"). Inténtalo de nuevo.\n' >&2
+done
+
+while true; do
+    if ! IFS= read -r -s -p 'Contraseña (mínimo 12 caracteres, no se muestra al escribir): ' ADMIN_PASSWORD; then
+        printf '\nEntrada cancelada.\n' >&2
+        exit 1
+    fi
+    printf '\n'
+    ADMIN_PASSWORD="${ADMIN_PASSWORD%$'\r'}"
+    PASSWORD_LEN=${#ADMIN_PASSWORD}
+    PASSWORD_BYTES="$(LC_ALL=C printf '%s' "$ADMIN_PASSWORD" | wc -c)"
+    if (( PASSWORD_LEN < 12 || PASSWORD_BYTES < 12 )); then
+        printf '⚠ Solo se recibieron %s caracteres (el mínimo son 12). Inténtalo de nuevo.\n' "$PASSWORD_LEN" >&2
+        continue
+    fi
+    if (( PASSWORD_BYTES > 72 )); then
+        printf '⚠ La contraseña supera 72 bytes. Usa una más corta e inténtalo de nuevo.\n' >&2
+        continue
+    fi
+    printf '✓ Recibidos %s caracteres.\n' "$PASSWORD_LEN"
+    if ! IFS= read -r -s -p 'Confirma la contraseña: ' ADMIN_PASSWORD_CONFIRM; then
+        printf '\nEntrada cancelada.\n' >&2
+        exit 1
+    fi
+    printf '\n'
+    ADMIN_PASSWORD_CONFIRM="${ADMIN_PASSWORD_CONFIRM%$'\r'}"
+    if [[ "$ADMIN_PASSWORD" != "$ADMIN_PASSWORD_CONFIRM" ]]; then
+        printf '⚠ Las contraseñas no coinciden (primera: %s caracteres, confirmación: %s caracteres). Inténtalo de nuevo.\n' "$PASSWORD_LEN" "${#ADMIN_PASSWORD_CONFIRM}" >&2
+        continue
+    fi
+    printf '✓ Contraseña confirmada.\n'
+    break
+done
 
 if [[ "$EUID" -eq 0 ]]; then
     mariadb_root() { mariadb --protocol=socket "$@"; }
@@ -113,9 +164,11 @@ unset ADMIN_PASSWORD ADMIN_PASSWORD_CONFIRM NUVI_ADMIN_PASSWORD
 
 php "$APP_DIR/tools/ejecutar_migraciones_instalacion.php"
 
+mkdir -p "$APP_DIR/logs"
 chown -R "root:$WEB_GROUP" "$APP_DIR"
 find "$APP_DIR" -type d -exec chmod 0750 {} +
 find "$APP_DIR" -type f -exec chmod 0640 {} +
+chmod 0770 "$APP_DIR/logs"
 chmod 0640 "$APP_DIR/config/local.php"
 if [[ "$DISTRO" == 'fedora' ]]; then
     APACHE_CONFIG='/etc/httpd/conf.d/tienda-nuvi.conf'
