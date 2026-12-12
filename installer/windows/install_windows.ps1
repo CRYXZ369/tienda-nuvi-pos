@@ -26,20 +26,48 @@ function Invoke-NuviPhp([string]$Script) {
     }
 }
 
+function Show-NuviBanner {
+    $banner = @'
+   |\      /|    ╔══════════════════════════════════════════╗
+   | \ —-<  |    ║      TIENDA NUVI POS · Windows v1.3.2    ║
+   |        |    ║   Instalador automático · Punto de Venta ║
+   |  ò  ó  |    ╚══════════════════════════════════════════╝
+    \" ^   )       Rápido · Seguro · Listo para mostrador
+     /    \
+'@
+    Write-Host ''
+    Write-Host $banner -ForegroundColor Cyan
+    Write-Host "  Carpeta destino: $AppRoot" -ForegroundColor DarkGray
+    Write-Host ''
+}
+
+function Show-NuviProgress {
+    param(
+        [int]$Step,
+        [int]$Total,
+        [string]$Title
+    )
+    $width = 24
+    $filled = [int][Math]::Floor(($Step * $width) / $Total)
+    $empty = $width - $filled
+    $pct = [int][Math]::Floor(($Step * 100) / $Total)
+    $bar = ('█' * $filled) + ('░' * $empty)
+    Write-Host ''
+    Write-Host ("[{0}] {1,3}%  Paso {2}/{3} · {4}" -f $bar, $pct, $Step, $Total, $Title) -ForegroundColor Cyan
+}
+
 try {
+    Show-NuviBanner
+    Show-NuviProgress -Step 1 -Total 6 -Title 'Verificando XAMPP y carpeta destino'
     if (!(Test-Path $php) -or !(Test-Path $mysql)) {
         throw 'Instala XAMPP en C:\xampp (o define NUVI_XAMPP_ROOT) e inicia MySQL antes de continuar.'
     }
     if (Test-Path (Join-Path $AppRoot 'config\local.php')) {
         throw 'Ya existe config\local.php. No se modificó la instalación existente.'
     }
+    Write-Host '  ✓ XAMPP y carpeta destino listos.' -ForegroundColor Green
 
-    Write-Host ''
-    Write-Host '============================================================'
-    Write-Host '  Configuración inicial de Tienda Nuvi POS (Windows)'
-    Write-Host '============================================================'
-    Write-Host "  Carpeta destino: $AppRoot"
-    Write-Host ''
+    Show-NuviProgress -Step 2 -Total 6 -Title 'Configuración de tu cuenta administradora'
 
     while ($true) {
         $adminName = (Read-Host 'Nombre del administrador [Administrador]').Trim()
@@ -82,7 +110,8 @@ try {
         break
     }
 
-    $secureRoot = Read-Host 'Contraseña root de MySQL en XAMPP (Enter si sigue vacía)' -AsSecureString
+    Show-NuviProgress -Step 3 -Total 6 -Title 'Preparando base de datos y usuario SQL'
+    $secureRoot = Read-Host '  Contraseña root de MySQL en XAMPP (Enter si sigue vacía)' -AsSecureString
     $rootPassword = ConvertFrom-SecureStringPlain $secureRoot
     $optionLines = @('[client]', 'user=root', 'host=127.0.0.1', 'protocol=tcp')
     if ($rootPassword) {
@@ -130,29 +159,36 @@ try {
         throw 'No se pudo preparar la base de datos de Nuvi.'
     }
 
+    Write-Host "  ✓ Base $database y usuario exclusivo listos." -ForegroundColor Green
+
+    Show-NuviProgress -Step 4 -Total 6 -Title 'Guardando configuración e importando tablas'
     $env:NUVI_SETUP_DB_HOST = '127.0.0.1'
     $env:NUVI_SETUP_DB_USER = $dbUser
     $env:NUVI_SETUP_DB_PASSWORD = $dbPassword
     $env:NUVI_SETUP_DB_NAME = $database
     Invoke-NuviPhp 'crear_config_inicial.php'
     Invoke-NuviPhp 'importar_esquema_inicial.php'
+    Write-Host '  ✓ Configuración local y esquema importados.' -ForegroundColor Green
 
+    Show-NuviProgress -Step 5 -Total 6 -Title 'Registrando administrador y migraciones'
     $env:NUVI_ADMIN_NOMBRE = $adminName
     $env:NUVI_ADMIN_APELLIDOS = $adminLastName
     $env:NUVI_ADMIN_USUARIO = $adminUser
     $env:NUVI_ADMIN_PASSWORD = $adminPassword
     Invoke-NuviPhp 'crear_admin_inicial.php'
     Invoke-NuviPhp 'ejecutar_migraciones_instalacion.php'
+    Write-Host '  ✓ Administrador y módulos preparados.' -ForegroundColor Green
 
+    Show-NuviProgress -Step 6 -Total 6 -Title 'Instalación finalizada'
     Write-Host ''
-    Write-Host '============================================================'
-    Write-Host '  Instalación de Tienda Nuvi POS completada'
-    Write-Host '============================================================'
+    Write-Host '╔══════════════════════════════════════════════════════════════╗' -ForegroundColor Green
+    Write-Host '║   ✓  Instalación de Tienda Nuvi POS completada al 100%       ║' -ForegroundColor Green
+    Write-Host '╚══════════════════════════════════════════════════════════════╝' -ForegroundColor Green
     Write-Host '  Acceso web     : http://localhost/tienda-nuvi/login.php'
     Write-Host "  Usuario admin  : $adminUser"
     Write-Host "  Base de datos  : $database"
     Write-Host '  Recuerda mantener Apache y MySQL iniciados en XAMPP.'
-    Write-Host '============================================================'
+    Write-Host ''
     Start-Process 'http://localhost/tienda-nuvi/login.php'
 } catch {
     Write-Error $_
