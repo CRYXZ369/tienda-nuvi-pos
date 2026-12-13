@@ -452,24 +452,75 @@ function nuviImpresionMariposaEscPos(bool $espacioAntes = false, bool $espacioDe
     return "\x1B* " . chr($columnas) . "\x00" . $contenido;
 }
 
+function nuviImpresionEstiloEscPos(string $estilo, int $ancho = 42): array
+{
+    $estiloNormalizado = strtolower(trim($estilo));
+    if ($estiloNormalizado === 'moderno') {
+        return [
+            'clave' => 'moderno',
+            'sep_principal' => str_repeat('=', $ancho),
+            'sep_secundario' => str_repeat('-', $ancho),
+            'marco_encabezado' => true,
+            'nombre_mayus' => true,
+            'modo_nombre' => "\x38",
+            'modo_total' => "\x18",
+            'total_enmarcado' => true,
+            'leyenda_negrita' => true,
+        ];
+    }
+    if ($estiloNormalizado === 'minimalista') {
+        $punteado = substr(str_repeat('. ', intdiv($ancho, 2) + 1), 0, $ancho);
+        return [
+            'clave' => 'minimalista',
+            'sep_principal' => $punteado,
+            'sep_secundario' => $punteado,
+            'marco_encabezado' => false,
+            'nombre_mayus' => false,
+            'modo_nombre' => "\x08",
+            'modo_total' => "\x08",
+            'total_enmarcado' => false,
+            'leyenda_negrita' => false,
+        ];
+    }
+    return [
+        'clave' => 'clasico',
+        'sep_principal' => str_repeat('-', $ancho),
+        'sep_secundario' => str_repeat('-', $ancho),
+        'marco_encabezado' => false,
+        'nombre_mayus' => false,
+        'modo_nombre' => "\x20",
+        'modo_total' => "\x08",
+        'total_enmarcado' => false,
+        'leyenda_negrita' => false,
+    ];
+}
+
 function nuviImpresionEncabezadoEscPos(array $encabezado): string
 {
     $esc = "\x1B";
     $ancho = 42;
-    $anchoDoble = intdiv($ancho, 2);
+    $estilo = nuviImpresionEstiloEscPos((string) ($encabezado['estilo_ticket'] ?? 'clasico'), $ancho);
+    $nombreTexto = (string) ($encabezado['nombre'] ?? 'Tienda Nuvi');
+    if ($estilo['nombre_mayus']) {
+        $nombreTexto = function_exists('mb_strtoupper') ? mb_strtoupper($nombreTexto, 'UTF-8') : strtoupper($nombreTexto);
+    }
+    $anchoTitulo = ($estilo['modo_nombre'] === "\x08") ? $ancho : intdiv($ancho, 2);
     $salida = $esc . "a\x01";
-    $lineasNombre = nuviImpresionLineas((string) ($encabezado['nombre'] ?? 'Tienda Nuvi'), $anchoDoble);
+    if ($estilo['marco_encabezado']) {
+        $salida .= $estilo['sep_principal'] . "\n";
+    }
+    $lineasNombre = nuviImpresionLineas($nombreTexto, $anchoTitulo);
     $mostrarMariposa = !empty($encabezado['mostrar_mariposa_termica']);
-    if ($mostrarMariposa && count($lineasNombre) === 1 && nuviImpresionMariposaEscPos() !== '') {
-        // Opcional: emblema a cada lado cuando el negocio activa la mariposa térmica.
+    if ($mostrarMariposa && count($lineasNombre) === 1 && $estilo['modo_nombre'] === "\x20" && nuviImpresionMariposaEscPos() !== '') {
+        // Opcional: mariposas ESC/POS a cada lado cuando el usuario activa ese emblema.
         $salida .= nuviImpresionMariposaEscPos(false, true);
-        $salida .= $esc . "!\x20" . $lineasNombre[0] . $esc . "!\x00";
+        $salida .= $esc . '!' . $estilo['modo_nombre'] . $lineasNombre[0] . $esc . "!\x00";
         $salida .= nuviImpresionMariposaEscPos(true, false) . "\n";
     } else {
         if ($mostrarMariposa && nuviImpresionMariposaEscPos() !== '') {
             $salida .= nuviImpresionMariposaEscPos() . "\n";
         }
-        $salida .= $esc . "!\x20" . nuviImpresionLineaCentrada((string) ($encabezado['nombre'] ?? 'Tienda Nuvi'), $anchoDoble) . $esc . "!\x00";
+        $salida .= $esc . '!' . $estilo['modo_nombre'] . nuviImpresionLineaCentrada($nombreTexto, $anchoTitulo) . $esc . "!\x00";
     }
     foreach (['eslogan', 'direccion', 'telefono', 'rfc', 'horario'] as $campo) {
         if (!empty($encabezado[$campo])) {
@@ -493,12 +544,15 @@ function nuviConstruirTicketEscPos(array $datos, array $opciones = []): string
     $fiado = is_array($datos['fiado'] ?? null) ? $datos['fiado'] : null;
     $pagos = is_array($datos['pagos'] ?? null) ? $datos['pagos'] : [];
     $esCopia = !empty($opciones['copia']);
-    $encabezado = nuviImpresionConfigEncabezado();
+    $encabezado = is_array($opciones['encabezado'] ?? null)
+        ? $opciones['encabezado']
+        : nuviImpresionConfigEncabezado();
     $esc = "\x1B";
     $gs = "\x1D";
     $ancho = 42;
-    $estiloTicket = (string) ($encabezado['estilo_ticket'] ?? 'clasico');
-    $separador = $estiloTicket === 'moderno' ? str_repeat('=', $ancho) : ($estiloTicket === 'minimalista' ? str_repeat('.', $ancho) : str_repeat('-', $ancho));
+    $estilo = nuviImpresionEstiloEscPos((string) ($encabezado['estilo_ticket'] ?? 'clasico'), $ancho);
+    $sepPrincipal = $estilo['sep_principal'];
+    $sepSecundario = $estilo['sep_secundario'];
     $salida = $esc . "@" . $esc . "t\x10";
     $salida .= nuviImpresionEncabezadoEscPos($encabezado);
     if ($esCopia) {
@@ -507,7 +561,7 @@ function nuviConstruirTicketEscPos(array $datos, array $opciones = []): string
         // inventario.
         $salida .= $esc . "a\x01" . $esc . "!\x08" . "*** COPIA ***\n" . $esc . "!\x00";
     }
-    $salida .= $esc . "a\x00" . $separador . "\n";
+    $salida .= $esc . "a\x00" . $sepPrincipal . "\n";
     $fecha = strtotime((string) ($venta['fecha_venta'] ?? ''));
     $salida .= 'Venta #' . (int) $venta['id_venta'] . '  ' . ($fecha ? date('d/m/Y H:i', $fecha) : '') . "\n";
     if (!empty($venta['cajero'])) {
@@ -515,7 +569,7 @@ function nuviConstruirTicketEscPos(array $datos, array $opciones = []): string
             $salida .= $linea . "\n";
         }
     }
-    $salida .= str_repeat('-', $ancho) . "\n";
+    $salida .= $sepSecundario . "\n";
     foreach ($detalles as $detalle) {
         foreach (nuviImpresionLineas((string) $detalle['nombre'], $ancho) as $linea) {
             $salida .= $linea . "\n";
@@ -524,14 +578,17 @@ function nuviConstruirTicketEscPos(array $datos, array $opciones = []): string
         $renglon = '  ' . $cantidad . ' x $' . number_format((float) $detalle['precio_unitario'], 2, '.', '') . ' = $' . number_format((float) $detalle['subtotal'], 2, '.', '');
         $salida .= $renglon . "\n";
     }
-    $salida .= str_repeat('-', $ancho) . "\n";
-    $salida .= $esc . "!\x08" . 'TOTAL PRODUCTOS: $' . number_format((float) $venta['total'], 2, '.', '') . $esc . "!\x00\n";
+    $salida .= $sepPrincipal . "\n";
+    $salida .= $esc . '!' . $estilo['modo_total'] . 'TOTAL PRODUCTOS: $' . number_format((float) $venta['total'], 2, '.', '') . $esc . "!\x00\n";
+    if ($estilo['total_enmarcado']) {
+        $salida .= $sepPrincipal . "\n";
+    }
     $metodos = ['efectivo' => 'Efectivo', 'tarjeta' => 'Tarjeta', 'transferencia' => 'Transferencia', 'otro' => 'Otro', 'mixto' => 'Pago mixto', 'fiado' => 'Fiado'];
     $metodo = (string) ($venta['metodo_pago'] ?? 'efectivo');
     $esMixto = count($pagos) > 1;
     $salida .= 'Metodo: ' . ($esMixto ? 'Pago mixto' : ($metodos[$metodo] ?? $metodo)) . "\n";
     if ($pagos) {
-        $salida .= str_repeat('-', $ancho) . "\n";
+        $salida .= $sepSecundario . "\n";
         $salida .= $esMixto ? 'DESGLOSE DE PAGO' . "\n" : 'DETALLE DE PAGO' . "\n";
         foreach ($pagos as $pago) {
             $metodoPago = (string) ($pago['metodo'] ?? '');
@@ -581,7 +638,7 @@ function nuviConstruirTicketEscPos(array $datos, array $opciones = []): string
     }
     if ($metodo === 'fiado' && $fiado) {
         $saldo = round((float) ($fiado['saldo_total'] ?? 0), 2);
-        $salida .= str_repeat('-', $ancho) . "\n";
+        $salida .= $sepSecundario . "\n";
         $salida .= 'CREDITO / LIBRETA DIGITAL' . "\n";
         foreach (nuviImpresionLineas('Cliente: ' . (string) ($fiado['cliente'] ?? 'Cliente'), $ancho) as $linea) {
             $salida .= $linea . "\n";
@@ -616,8 +673,12 @@ function nuviConstruirTicketEscPos(array $datos, array $opciones = []): string
             $salida .= $linea . "\n";
         }
     }
-    $salida .= str_repeat('-', $ancho) . "\n" . $esc . "a\x01";
-    $salida .= nuviImpresionLineaCentrada($encabezado['leyenda'], $ancho);
+    $salida .= $sepPrincipal . "\n" . $esc . "a\x01";
+    if ($estilo['leyenda_negrita']) {
+        $salida .= $esc . "!\x08" . nuviImpresionLineaCentrada($encabezado['leyenda'], $ancho) . $esc . "!\x00";
+    } else {
+        $salida .= nuviImpresionLineaCentrada($encabezado['leyenda'], $ancho);
+    }
     $salida .= nuviImpresionLineaCentrada('Comprobante de venta; no sustituye factura.', $ancho);
     // El cortador de esta térmica queda demasiado cerca del último renglón si
     // sólo recibe saltos de línea. ESC d avanza el papel de forma explícita y
@@ -632,14 +693,17 @@ function nuviConstruirListaSurtidoEscPos(array $lineas, array $opciones = []): s
     $esc = "\x1B";
     $gs = "\x1D";
     $ancho = 42;
-    $encabezado = nuviImpresionConfigEncabezado();
+    $encabezado = is_array($opciones['encabezado'] ?? null)
+        ? $opciones['encabezado']
+        : nuviImpresionConfigEncabezado();
+    $estilo = nuviImpresionEstiloEscPos((string) ($encabezado['estilo_ticket'] ?? 'clasico'), $ancho);
     $diasEntrega = max(0, min(60, (int) ($opciones['dias_entrega'] ?? 0)));
     $diasSeguridad = max(0, min(60, (int) ($opciones['dias_seguridad'] ?? 0)));
     $diasObjetivo = $diasEntrega + $diasSeguridad;
 
     $salida = $esc . "@" . $esc . "t\x10";
     $salida .= nuviImpresionEncabezadoEscPos($encabezado);
-    $salida .= $esc . "a\x00" . str_repeat('-', $ancho) . "\n";
+    $salida .= $esc . "a\x00" . $estilo['sep_principal'] . "\n";
     $salida .= $esc . "a\x01" . $esc . "!\x08" . "LISTA DE SURTIDO\n" . $esc . "!\x00";
     if ($diasObjetivo > 0) {
         $salida .= 'Cobertura objetivo: ' . $diasObjetivo . " dias\n";
@@ -648,7 +712,7 @@ function nuviConstruirListaSurtidoEscPos(array $lineas, array $opciones = []): s
         }
     }
     $salida .= 'Generada: ' . date('d/m/Y H:i') . "\n";
-    $salida .= $esc . "a\x00" . str_repeat('-', $ancho) . "\n";
+    $salida .= $esc . "a\x00" . $estilo['sep_secundario'] . "\n";
 
     foreach ($lineas as $indice => $linea) {
         $nombre = nuviImpresionTextoCorto((string) ($linea['nombre'] ?? 'Producto sin nombre'), 120);
@@ -671,7 +735,7 @@ function nuviConstruirListaSurtidoEscPos(array $lineas, array $opciones = []): s
         $cantidadTexto = rtrim(rtrim(number_format($cantidad, 3, '.', ''), '0'), '.');
         $salida .= $esc . "!\x08" . '   PEDIR: ' . $cantidadTexto . ' ' . $unidad . $esc . "!\x00\n";
         $salida .= "   [  ] Conseguido\n";
-        $salida .= str_repeat('-', $ancho) . "\n";
+        $salida .= $estilo['sep_secundario'] . "\n";
     }
 
     $salida .= $esc . "a\x01";

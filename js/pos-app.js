@@ -2108,9 +2108,10 @@
                     .copia { margin:4px 0 2px; text-align:center; font-weight:700; font-size:15px; letter-spacing:1px; }
                     .center { text-align:center; font-size:11px; }
                     .linea { border-top:1px dashed #000; margin:8px 0; }
-                    body.estilo-moderno h1 { text-transform:uppercase; letter-spacing:0.6px; border-bottom:2px solid #000; padding-bottom:4px; }
-                    body.estilo-moderno .linea { border-top:1.5px solid #000; }
-                    body.estilo-moderno .total { background:#f1f5f9; padding:5px 6px; border-radius:4px; }
+                    body.estilo-moderno h1 { text-transform:uppercase; letter-spacing:0.6px; border-top:2px solid #000; border-bottom:2px solid #000; padding:4px 0; }
+                    body.estilo-moderno .linea { border-top:3px double #000; }
+                    body.estilo-moderno .total { background:#e2e8f0; border:1px solid #000; padding:5px 6px; border-radius:4px; }
+                    body.estilo-minimalista h1 { font-size:14px; }
                     body.estilo-minimalista .linea { border-top:1px dotted #555; margin:6px 0; }
                     body.estilo-minimalista .marca-logo img { max-width:18mm; max-height:14mm; }
                     table { width:100%; border-collapse:collapse; } td { padding:3px 0; vertical-align:top; }

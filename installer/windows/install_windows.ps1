@@ -29,7 +29,7 @@ function Invoke-NuviPhp([string]$Script) {
 function Show-NuviBanner {
     $banner = @'
     /\_____/\       ╔══════════════════════════════════════════╗
-   /  o   o  \      ║      TIENDA NUVI POS · Windows v1.4.0    ║
+   /  o   o  \      ║      TIENDA NUVI POS · Windows v1.4.1    ║
   ( ==  ^  == )     ║  Instalador automático · Punto de Venta  ║
    )         (      ╚══════════════════════════════════════════╝
   (           )        Rápido · Seguro · Listo para mostrador

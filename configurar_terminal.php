@@ -98,11 +98,13 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
         .preview-mark { width:40px; height:40px; border-radius:11px; display:inline-flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#2563eb,#0f766e); color:#fff; font-weight:800; font-size:1.2rem; overflow:hidden; flex-shrink:0; }
         .preview-mark img { width:100%; height:100%; object-fit:cover; display:block; }
         .ticket-mini { width:100%; max-width:270px; margin:0 auto; background:#fff; color:#111827; padding:12px; border-radius:8px; border:1px dashed #94a3b8; font:12px/1.35 Arial,sans-serif; text-align:center; }
-        .ticket-mini.estilo-moderno h4 { text-transform:uppercase; letter-spacing:.5px; border-bottom:2px solid #111827; padding-bottom:4px; }
+        .ticket-mini.estilo-moderno h4 { text-transform:uppercase; letter-spacing:.5px; border-top:2px solid #111827; border-bottom:2px solid #111827; padding:4px 0; }
+        .ticket-mini.estilo-minimalista h4 { font-size:13px; font-weight:700; }
         .ticket-mini h4 { margin:4px 0 2px; font-size:14px; color:#111827 !important; }
         .ticket-mini .ticket-sep { border-top:1px dashed #334155; margin:8px 0; }
-        .ticket-mini.estilo-moderno .ticket-sep { border-top:1.5px solid #111827; }
-        .ticket-mini.estilo-minimalista .ticket-sep { border-top:1px dotted #64748b; }
+        .ticket-mini.estilo-moderno .ticket-sep { border-top:2px double #111827; }
+        .ticket-mini.estilo-moderno .ticket-total-prev { background:#e2e8f0; color:#0f172a; padding:4px 6px; border-radius:4px; }
+        .ticket-mini.estilo-minimalista .ticket-sep { border-top:1px dotted #64748b; margin:6px 0; }
         .ticket-mini .ticket-logo img { max-width:64px; max-height:48px; object-fit:contain; filter:grayscale(100%) contrast(120%); }
         .msg-estado { min-height:1.3rem; margin-top:10px; font-weight:700; }
         .msg-estado.ok { color:#15803d; } .msg-estado.error { color:#b91c1c; }
@@ -141,9 +143,9 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
                             <div>
                                 <label for="id-estilo">Diseño del ticket</label>
                                 <select id="id-estilo">
-                                    <option value="clasico">Clásico (líneas punteadas)</option>
-                                    <option value="moderno">Moderno (encabezado destacado)</option>
-                                    <option value="minimalista">Minimalista (compacto)</option>
+                                    <option value="clasico">Clásico (líneas --- y título grande)</option>
+                                    <option value="moderno">Moderno (barras ===, mayúsculas y total destacado)</option>
+                                    <option value="minimalista">Minimalista (puntos . . . y compacto)</option>
                                 </select>
                             </div>
                         </div>
@@ -165,7 +167,8 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
                             </div>
                             <small class="muted">Se optimiza automáticamente (máx. 256×256 px) para cargar instantáneo en tablets y tickets.</small>
                         </div>
-                        <label class="check" for="id-mariposa-termica"><input id="id-mariposa-termica" type="checkbox"> Mostrar emblema gráfico en impresora térmica (ESC/POS)</label>
+                        <label class="check" for="id-mariposa-termica"><input id="id-mariposa-termica" type="checkbox"> Mostrar mariposas decorativas (🦋) en impresora térmica (ESC/POS)</label>
+                        <small class="muted" style="display:block; margin-top:4px;">Desactívalo si no quieres las mariposas al lado del nombre en papel. Las térmicas de texto no imprimen emojis de color; tu icono o foto se muestra en el sistema y tickets del navegador.</small>
                         <div class="actions"><button id="guardar-identidad" type="submit">Guardar identidad</button></div>
                         <div id="mensaje-identidad" class="msg-estado" role="status"></div>
                     </div>
@@ -187,7 +190,7 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
                             <div class="ticket-sep"></div>
                             <div style="text-align:left; font-size:11px;">1 x Producto demo ......... $25.00</div>
                             <div class="ticket-sep"></div>
-                            <div style="text-align:right; font-weight:800;">TOTAL: $25.00</div>
+                            <div style="text-align:right; font-weight:800;" class="ticket-total-prev">TOTAL: $25.00</div>
                             <div class="ticket-sep"></div>
                             <div id="prev-ticket-leyenda" style="font-size:11px;">¡Gracias por su compra!</div>
                         </div>
@@ -414,7 +417,8 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
                 marca.style.fontSize = '20px';
                 marca.textContent = icono;
             }
-            $('prev-ticket-nombre').textContent = nombre;
+            const mariposaActiva = Boolean(datos.mostrar_mariposa_termica);
+            $('prev-ticket-nombre').textContent = mariposaActiva ? `🦋 ${nombre} 🦋` : nombre;
             $('prev-ticket-eslogan').textContent = eslogan;
             const lineasDatos = [
                 ubicacion,

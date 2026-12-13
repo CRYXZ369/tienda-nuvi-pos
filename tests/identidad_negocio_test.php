@@ -64,7 +64,7 @@ if ($ticketCfg['direccion'] !== 'Av. Reforma #120' || $ticketCfg['estilo_ticket'
 }
 
 $escPosSinMariposa = nuviImpresionEncabezadoEscPos($ticketCfg);
-if (strpos($escPosSinMariposa, "\x1B*") !== false || strpos($escPosSinMariposa, 'Abarrotes El Sol') === false) {
+if (strpos($escPosSinMariposa, "\x1B*") !== false || strpos($escPosSinMariposa, 'ABARROTES EL SOL') === false) {
     fwrite(STDERR, "ESC/POS no debe incluir mariposa cuando mostrar_mariposa_termica es false.\n");
     exit(1);
 }
@@ -73,6 +73,45 @@ $ticketCfg['mostrar_mariposa_termica'] = true;
 $escPosConMariposa = nuviImpresionEncabezadoEscPos($ticketCfg);
 if (strpos($escPosConMariposa, "\x1B*") === false) {
     fwrite(STDERR, "ESC/POS debe incluir mariposa cuando mostrar_mariposa_termica es true.\n");
+    exit(1);
+}
+
+// 4b. Diferenciación real entre estilos (clasico, moderno, minimalista) en ticket completo ESC/POS.
+$datosVentaMock = [
+    'venta' => ['id_venta' => 99, 'fecha_venta' => '2026-12-12 18:00:00', 'total' => 45.50, 'metodo_pago' => 'efectivo', 'cajero' => 'Ana'],
+    'detalles' => [['nombre' => 'Refresco 600ml', 'cantidad' => 2, 'precio_unitario' => 22.75, 'subtotal' => 45.50]],
+    'pagos' => [['metodo' => 'efectivo', 'monto' => 45.50, 'monto_recibido' => 50.00, 'cambio' => 4.50]],
+];
+$encBase = $ticketCfg;
+$encBase['mostrar_mariposa_termica'] = false;
+
+$encModerno = $encBase;
+$encModerno['estilo_ticket'] = 'moderno';
+$rawModerno = nuviConstruirTicketEscPos($datosVentaMock, ['encabezado' => $encModerno]);
+if (strpos($rawModerno, str_repeat('=', 42)) === false
+    || strpos($rawModerno, 'ABARROTES EL SOL') === false
+    || strpos($rawModerno, "\x1B*") !== false
+) {
+    fwrite(STDERR, "Estilo moderno en ESC/POS debe usar barras '=', mayúsculas y sin mariposa.\n");
+    exit(1);
+}
+
+$encMinimal = $encBase;
+$encMinimal['estilo_ticket'] = 'minimalista';
+$rawMinimal = nuviConstruirTicketEscPos($datosVentaMock, ['encabezado' => $encMinimal]);
+if (strpos($rawMinimal, '. . . . .') === false
+    || strpos($rawMinimal, "\x1B!\x08Abarrotes El Sol") === false
+    || strpos($rawMinimal, "\x1B*") !== false
+) {
+    fwrite(STDERR, "Estilo minimalista en ESC/POS debe usar puntos '. .' y título compacto.\n");
+    exit(1);
+}
+
+$encClasico = $encBase;
+$encClasico['estilo_ticket'] = 'clasico';
+$rawClasico = nuviConstruirTicketEscPos($datosVentaMock, ['encabezado' => $encClasico]);
+if (strpos($rawClasico, str_repeat('-', 42)) === false || strpos($rawClasico, "\x1B*") !== false) {
+    fwrite(STDERR, "Estilo clasico en ESC/POS debe usar guiones '-' y sin mariposa.\n");
     exit(1);
 }
 
