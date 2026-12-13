@@ -423,33 +423,56 @@ function nuviImpresionLineaCentrada(string $texto, int $ancho = 42): string
 }
 
 /**
- * Mariposa real convertida a bitmap de un bit para la térmica.
- *
- * El diseño fuente se conserva en assets/mariposa-ticket.png. Los bytes se
- * guardan aquí ya compactados para que el servidor no necesite GD/ImageMagick
- * al imprimir. ESC * es el modo de gráfico clásico de Epson que acepta esta
- * Kinwodon, a diferencia del raster GS v 0 que su firmware ignora.
+ * Mapa de iconos monocromáticos ESC/POS (24 puntos de alto, columna por columna,
+ * modo clásico ESC * 32) compatibles con impresoras térmicas de red 80mm.
  */
-function nuviImpresionMariposaEscPos(bool $espacioAntes = false, bool $espacioDespues = false): string
+function nuviImpresionMapaIconosEscPos(): array
 {
-    static $datos = null;
-    if ($datos === null) {
-        // 36 columnas x 24 puntos; se convirtió desde la imagen aprobada y
-        // se invirtió verticalmente para la orientación real de esta Kinwodon.
-        $datos = base64_decode('YAAA2AAA94AAv2AAh/DAcPNwQJXoKB58PhgMGIiaDI4uBEzDIiwOISkMAIgIAE4gAB8AAH/wAH/wAB8AAE4gAIgIISkMIiwOBEzDDI4uGYiaPhgMKB58QJXodPNwh/DAv2AA94AA2AAAYAAA', true);
+    static $mapa = null;
+    if ($mapa === null) {
+        $mapa = [
+            '🏪' => [24, 'AAAAAAAAB4AIH//4H3/4GGAIH+/4H+gIH2gIGGiIH+/4H+AIH2AIGG+IH+iIH+iIH2iIGG+IH+AIH//4H3/4AAAIAAAAAAAA'],
+            '🛒' => [24, 'AAAADAAADAAADAAAD/8AB/9AAatIAatcAat2AftcAatIAatAAatAAftAAatAAatIAatcAft2AatcAa8IAf4AAfgAAAAAAAAA'],
+            '🍎' => [24, 'AAAAAAAAAAQAAD+AAH/AAP/gAMHgAMH4Af/4AP/4AP/4Pv/4Pv/4HP/4PP/4Pf/4HP/4FP/gAP/gAH/AAD+AAAQAAAAAAAAA'],
+            '🥖' => [24, 'AAA+AAB+AAD/AAH+AAP+AAf8AA/4AB9wAD5gAHzAAP2AAfcAA+YAB8wAD9gAH3AAPmAAfMAA/YAA/wAA/gAA/AAA+AAAIAAA'],
+            '☕' => [24, 'AAAAAAAAAAAEAAAEAP/mAP/2APP2EPP2KPP2BPP2APP2EPP2KPP2BPP2APP2EPP2KP/2BP/mADGGADGEAD+EAB8AAAAAAAAA'],
+            '💊' => [24, 'AAAAAAAAAAAAD//wD//wMAAMMDwMMDwMMDwMMDwMM//MM//MM//MM//MMDwMMDwMMDwMMDwMMAAMD//wD//wAAAAAAAAAAAA'],
+            '🧰' => [24, 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAH8AAP+AIAf/+Af/2Af/3Af/+P+A+P+AIH8AAAgAAAAAAAAAAAAAAAAAAAAAAAAAA'],
+            '🐾' => [24, 'AAAAAAAAAEAAAOAAAfAAAOAAAEHwBAHwDgfwHw/4Dg/wBA/wAB/0BA/wDg/wHw/4DgfwBAHwAEHwAOAAAfAAAOAAAEAAAAAA'],
+            '🛍' => [24, 'AAAAAAAAAAAAAAAAAf/8Af/8AYAMAYAMP6AMP6eMMaeMMaeMMaeMMaeMP6eMP6AMAYAMAYAMAf/8Af/8AAAAAAAAAAAAAAAA'],
+            '🦋' => [36, 'YAAA2AAA94AAv2AAh/DAcPNwQJXoKB58PhgMGIiaDI4uBEzDIiwOISkMAIgIAE4gAB8AAH/wAH/wAB8AAE4gAIgIISkMIiwOBEzDDI4uGYiaPhgMKB58QJXodPNwh/DAv2AA94AA2AAAYAAA'],
+        ];
     }
-    if ($datos === false || strlen($datos) !== 108) {
+    return $mapa;
+}
+
+function nuviImpresionIconoEscPos(string $icono, bool $espacioAntes = false, bool $espacioDespues = false): string
+{
+    $normalizado = str_replace("\xEF\xB8\x8F", '', trim($icono));
+    if ($normalizado === '') {
         return '';
     }
-    // Cuatro columnas transparentes equivalen a un pequeño margen real en
-    // papel. Se agregan del lado interno de cada mariposa para que no roce la
-    // M ni la última letra, sin cambiar el centrado del encabezado.
+    $mapa = nuviImpresionMapaIconosEscPos();
+    $entrada = $mapa[$normalizado] ?? ($mapa[trim($icono)] ?? null);
+    if (!$entrada) {
+        return '';
+    }
+    [$columnasBase, $b64] = $entrada;
+    $datos = base64_decode($b64, true);
+    if ($datos === false || strlen($datos) !== ($columnasBase * 3)) {
+        return '';
+    }
     $margen = str_repeat("\x00", 12);
     $contenido = ($espacioAntes ? $margen : '') . $datos . ($espacioDespues ? $margen : '');
-    $columnas = 36 + ($espacioAntes ? 4 : 0) + ($espacioDespues ? 4 : 0);
-    // ESC * m nL nH: 24-dot single-density y tres bytes por columna. No
-    // lleva salto: permite colocar el nombre entre dos alas.
+    $columnas = $columnasBase + ($espacioAntes ? 4 : 0) + ($espacioDespues ? 4 : 0);
+    // ESC * m nL nH: 24-dot single-density y tres bytes por columna.
     return "\x1B* " . chr($columnas) . "\x00" . $contenido;
+}
+
+/** Alias conservado por compatibilidad con pruebas/integraciones previas. */
+function nuviImpresionMariposaEscPos(bool $espacioAntes = false, bool $espacioDespues = false): string
+{
+    return nuviImpresionIconoEscPos('🦋', $espacioAntes, $espacioDespues);
 }
 
 function nuviImpresionEstiloEscPos(string $estilo, int $ancho = 42): array
@@ -510,15 +533,17 @@ function nuviImpresionEncabezadoEscPos(array $encabezado): string
         $salida .= $estilo['sep_principal'] . "\n";
     }
     $lineasNombre = nuviImpresionLineas($nombreTexto, $anchoTitulo);
-    $mostrarMariposa = !empty($encabezado['mostrar_mariposa_termica']);
-    if ($mostrarMariposa && count($lineasNombre) === 1 && $estilo['modo_nombre'] === "\x20" && nuviImpresionMariposaEscPos() !== '') {
-        // Opcional: mariposas ESC/POS a cada lado cuando el usuario activa ese emblema.
-        $salida .= nuviImpresionMariposaEscPos(false, true);
+    $mostrarIcono = !empty($encabezado['mostrar_icono_termico']) || !empty($encabezado['mostrar_mariposa_termica']);
+    $iconoElegido = (string) ($encabezado['icono_emoji'] ?? '');
+    $bitmapCheck = $mostrarIcono ? nuviImpresionIconoEscPos($iconoElegido) : '';
+    if ($bitmapCheck !== '' && count($lineasNombre) === 1 && $estilo['modo_nombre'] === "\x20") {
+        // En estilo clásico de 1 línea se enmarca el nombre con el icono elegido.
+        $salida .= nuviImpresionIconoEscPos($iconoElegido, false, true);
         $salida .= $esc . '!' . $estilo['modo_nombre'] . $lineasNombre[0] . $esc . "!\x00";
-        $salida .= nuviImpresionMariposaEscPos(true, false) . "\n";
+        $salida .= nuviImpresionIconoEscPos($iconoElegido, true, false) . "\n";
     } else {
-        if ($mostrarMariposa && nuviImpresionMariposaEscPos() !== '') {
-            $salida .= nuviImpresionMariposaEscPos() . "\n";
+        if ($bitmapCheck !== '') {
+            $salida .= $bitmapCheck . "\n";
         }
         $salida .= $esc . '!' . $estilo['modo_nombre'] . nuviImpresionLineaCentrada($nombreTexto, $anchoTitulo) . $esc . "!\x00";
     }

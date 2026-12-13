@@ -69,10 +69,45 @@ if (strpos($escPosSinMariposa, "\x1B*") !== false || strpos($escPosSinMariposa, 
     exit(1);
 }
 
+$ticketCfg['mostrar_icono_termico'] = true;
 $ticketCfg['mostrar_mariposa_termica'] = true;
-$escPosConMariposa = nuviImpresionEncabezadoEscPos($ticketCfg);
-if (strpos($escPosConMariposa, "\x1B*") === false) {
-    fwrite(STDERR, "ESC/POS debe incluir mariposa cuando mostrar_mariposa_termica es true.\n");
+$ticketCfg['icono_emoji'] = '💊';
+$escPosConIconoFarmacia = nuviImpresionEncabezadoEscPos($ticketCfg);
+if (strpos($escPosConIconoFarmacia, "\x1B*") === false) {
+    fwrite(STDERR, "ESC/POS debe incluir icono elegido cuando mostrar_icono_termico es true.\n");
+    exit(1);
+}
+if (strpos($escPosConIconoFarmacia, nuviImpresionIconoEscPos('🦋')) !== false) {
+    fwrite(STDERR, "ESC/POS no debe imprimir mariposa cuando se eligió otro icono (💊).\n");
+    exit(1);
+}
+
+// Verificar que los 10 iconos del selector generan bitmaps ESC/POS válidos y distintos.
+$bitmapsVistos = [];
+foreach (['🏪', '🛒', '🍎', '🥖', '☕', '💊', '🧰', '🐾', '🛍️', '🦋'] as $emojiTest) {
+    $bmp = nuviImpresionIconoEscPos($emojiTest);
+    if (strpos($bmp, "\x1B* ") !== 0 || strlen($bmp) < 76) {
+        fwrite(STDERR, "Bitmap ESC/POS inválido para {$emojiTest}.\n");
+        exit(1);
+    }
+    if (isset($bitmapsVistos[$bmp])) {
+        fwrite(STDERR, "Bitmap duplicado para {$emojiTest}.\n");
+        exit(1);
+    }
+    $bitmapsVistos[$bmp] = true;
+}
+if (nuviImpresionIconoEscPos('') !== '' || nuviImpresionIconoEscPos('🚀') !== '') {
+    fwrite(STDERR, "Icono vacío o no soportado debe devolver cadena vacía.\n");
+    exit(1);
+}
+
+// Verificar textos genéricos en configurar_terminal.php (sin nombre/modelo fijo de sucursal).
+$configUiSrc = file_get_contents(__DIR__ . '/../configurar_terminal.php');
+if ($configUiSrc === false
+    || stripos($configUiSrc, 'Kinwodon') !== false
+    || stripos($configUiSrc, 'mariposas decorativas') !== false
+) {
+    fwrite(STDERR, "configurar_terminal.php debe usar textos genéricos para cualquier negocio.\n");
     exit(1);
 }
 
@@ -83,6 +118,7 @@ $datosVentaMock = [
     'pagos' => [['metodo' => 'efectivo', 'monto' => 45.50, 'monto_recibido' => 50.00, 'cambio' => 4.50]],
 ];
 $encBase = $ticketCfg;
+$encBase['mostrar_icono_termico'] = false;
 $encBase['mostrar_mariposa_termica'] = false;
 
 $encModerno = $encBase;

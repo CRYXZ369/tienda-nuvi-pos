@@ -167,8 +167,8 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
                             </div>
                             <small class="muted">Se optimiza automáticamente (máx. 256×256 px) para cargar instantáneo en tablets y tickets.</small>
                         </div>
-                        <label class="check" for="id-mariposa-termica"><input id="id-mariposa-termica" type="checkbox"> Mostrar mariposas decorativas (🦋) en impresora térmica (ESC/POS)</label>
-                        <small class="muted" style="display:block; margin-top:4px;">Desactívalo si no quieres las mariposas al lado del nombre en papel. Las térmicas de texto no imprimen emojis de color; tu icono o foto se muestra en el sistema y tickets del navegador.</small>
+                        <label class="check" for="id-icono-termico"><input id="id-icono-termico" type="checkbox"> Mostrar icono decorativo en impresora térmica (ESC/POS)</label>
+                        <small class="muted" style="display:block; margin-top:4px;">Imprime en blanco y negro el icono que elegiste arriba (🏪 🛒 🍎 🥖 ☕ 💊 🧰 🐾 🛍️ 🦋) en el ticket térmico. Desactívalo para encabezado sólo de texto.</small>
                         <div class="actions"><button id="guardar-identidad" type="submit">Guardar identidad</button></div>
                         <div id="mensaje-identidad" class="msg-estado" role="status"></div>
                     </div>
@@ -240,13 +240,13 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
 
         <section class="panel" id="panel-impresora">
             <h2>🖨 Impresora térmica en red</h2>
-            <p class="intro">La Kinwodon se conecta por cable LAN al mismo switch/router que el servidor. Las tablets imprimirán a través de Nuvi; no requiere Bluetooth, Internet ni una app instalada en cada caja.</p>
+            <p class="intro">Conecta tu impresora térmica ESC/POS por cable LAN al mismo switch/router que el servidor. Las tablets imprimirán a través de Nuvi sin Bluetooth, Internet ni una app instalada en cada caja.</p>
             <form id="form-impresora">
                 <div class="grid">
                     <div><label for="impresora-nombre">Nombre visible</label><input id="impresora-nombre" maxlength="80" required placeholder="Ej. Térmica mostrador"></div>
                     <div><label for="impresora-host">IP asignada por la red</label><input id="impresora-host" inputmode="decimal" maxlength="45" placeholder="Ej. 192.168.1.210"></div>
                     <div><label for="impresora-puerto">Puerto de impresión</label><input id="impresora-puerto" value="9100" readonly aria-describedby="ayuda-puerto"></div>
-                    <div><label class="check" for="impresora-activa"><input id="impresora-activa" type="checkbox"> Activar impresión directa por LAN</label><small id="ayuda-puerto" class="muted">La Kinwodon ESC/POS usa RAW 9100. Reserva esta IP en el router para que no cambie.</small></div>
+                    <div><label class="check" for="impresora-activa"><input id="impresora-activa" type="checkbox"> Activar impresión directa por LAN</label><small id="ayuda-puerto" class="muted">Usa protocolo RAW ESC/POS en el puerto 9100. Reserva esta IP en tu router para que no cambie.</small></div>
                 </div>
                 <div class="ejemplo"><strong>Antes de activar:</strong> imprime la hoja de autoprueba de la térmica, localiza su dirección IPv4 y confirma que está conectada al switch/router de la sucursal, no al puerto WAN.</div>
                 <div class="actions"><button id="guardar-impresora" type="submit">Guardar impresora</button><button id="probar-impresora" class="secondary" type="button">Imprimir prueba</button></div>
@@ -405,6 +405,8 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
 
             const ticket = $('prev-ticket');
             ticket.className = 'ticket-mini estilo-' + (datos.estilo_ticket || 'clasico');
+            const estilo = datos.estilo_ticket || 'clasico';
+            const iconoTermicoActivo = Boolean(datos.mostrar_icono_termico ?? datos.mostrar_mariposa_termica);
             const marca = $('prev-ticket-marca');
             marca.innerHTML = '';
             marca.style.fontSize = '';
@@ -413,12 +415,13 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
                 img.src = logo;
                 img.alt = '';
                 marca.appendChild(img);
-            } else if (icono) {
+            } else if (icono && !(iconoTermicoActivo && estilo === 'clasico')) {
                 marca.style.fontSize = '20px';
                 marca.textContent = icono;
             }
-            const mariposaActiva = Boolean(datos.mostrar_mariposa_termica);
-            $('prev-ticket-nombre').textContent = mariposaActiva ? `🦋 ${nombre} 🦋` : nombre;
+            $('prev-ticket-nombre').textContent = (iconoTermicoActivo && icono && estilo === 'clasico')
+                ? `${icono} ${nombre} ${icono}`
+                : nombre;
             $('prev-ticket-eslogan').textContent = eslogan;
             const lineasDatos = [
                 ubicacion,
@@ -446,7 +449,7 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
             estilo_ticket: $('id-estilo').value,
             icono_emoji: $('id-icono').value.trim(),
             logo_data_uri: identidadActual.logo_data_uri || '',
-            mostrar_mariposa_termica: $('id-mariposa-termica').checked
+            mostrar_icono_termico: $('id-icono-termico').checked
         });
         const aplicarFormularioIdentidad = (datos) => {
             identidadActual = { ...datos };
@@ -459,7 +462,7 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
             $('id-leyenda').value = datos.leyenda_ticket || '';
             $('id-estilo').value = datos.estilo_ticket || 'clasico';
             $('id-icono').value = datos.icono_emoji || '';
-            $('id-mariposa-termica').checked = Boolean(datos.mostrar_mariposa_termica);
+            $('id-icono-termico').checked = Boolean(datos.mostrar_icono_termico ?? datos.mostrar_mariposa_termica);
             document.querySelectorAll('#iconos-rapidos .icono-chip').forEach(btn => {
                 btn.classList.toggle('activo', btn.dataset.icono === $('id-icono').value);
             });
@@ -484,7 +487,7 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
                 }
             }
         };
-        ['id-nombre', 'id-eslogan', 'id-ubicacion', 'id-telefono', 'id-rfc', 'id-horario', 'id-leyenda', 'id-estilo', 'id-icono', 'id-mariposa-termica']
+        ['id-nombre', 'id-eslogan', 'id-ubicacion', 'id-telefono', 'id-rfc', 'id-horario', 'id-leyenda', 'id-estilo', 'id-icono', 'id-icono-termico']
             .forEach(id => {
                 $(id).addEventListener('input', () => actualizarVistasIdentidad(leerFormularioIdentidad()));
                 $(id).addEventListener('change', () => actualizarVistasIdentidad(leerFormularioIdentidad()));

@@ -41,7 +41,7 @@ mostrar_banner() {
     fi
     printf '\n'
     printf '   %s/\\_____/\\%s       %s╔══════════════════════════════════════════╗%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_RESET"
-    printf '  %s/  o   o  \\%s      %s║%s         TIENDA NUVI POS · v1.4.1         %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BOLD$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
+    printf '  %s/  o   o  \\%s      %s║%s         TIENDA NUVI POS · v1.4.2         %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BOLD$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
     printf ' %s( ==  ^  == )%s     %s║%s  Instalador automático · Punto de Venta  %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
     printf '  %s)         (%s      %s╚══════════════════════════════════════════╝%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_RESET"
     printf ' %s(           )%s        %sRápido · Seguro · Listo para mostrador%s\n' "$C_CYAN" "$C_RESET" "$C_DIM" "$C_RESET"

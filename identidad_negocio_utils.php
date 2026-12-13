@@ -29,6 +29,7 @@ if (!function_exists('nuviIdentidadPredeterminada')) {
             'estilo_ticket' => 'clasico',
             'icono_emoji' => '',
             'logo_data_uri' => '',
+            'mostrar_icono_termico' => false,
             'mostrar_mariposa_termica' => false,
         ];
 
@@ -105,6 +106,9 @@ if (!function_exists('nuviIdentidadNormalizar')) {
 
         $ubicacionRaw = $datos['ubicacion'] ?? ($datos['direccion'] ?? $base['ubicacion']);
         $leyendaRaw = $datos['leyenda_ticket'] ?? ($datos['leyenda'] ?? $base['leyenda_ticket']);
+        $mostrarIconoTermico = array_key_exists('mostrar_icono_termico', $datos)
+            ? !empty($datos['mostrar_icono_termico'])
+            : !empty($datos['mostrar_mariposa_termica']);
 
         return [
             'nombre' => $nombre,
@@ -117,7 +121,8 @@ if (!function_exists('nuviIdentidadNormalizar')) {
             'estilo_ticket' => $estilo,
             'icono_emoji' => $icono,
             'logo_data_uri' => $logo,
-            'mostrar_mariposa_termica' => !empty($datos['mostrar_mariposa_termica']),
+            'mostrar_icono_termico' => $mostrarIconoTermico,
+            'mostrar_mariposa_termica' => $mostrarIconoTermico,
         ];
     }
 }
@@ -290,7 +295,8 @@ if (!function_exists('nuviIdentidadConfigTicket')) {
             'estilo_ticket' => (string) ($identidad['estilo_ticket'] ?? 'clasico'),
             'icono_emoji' => (string) ($identidad['icono_emoji'] ?? ''),
             'logo_data_uri' => (string) ($identidad['logo_data_uri'] ?? ''),
-            'mostrar_mariposa_termica' => !empty($identidad['mostrar_mariposa_termica']),
+            'mostrar_icono_termico' => !empty($identidad['mostrar_icono_termico']) || !empty($identidad['mostrar_mariposa_termica']),
+            'mostrar_mariposa_termica' => !empty($identidad['mostrar_icono_termico']) || !empty($identidad['mostrar_mariposa_termica']),
         ];
     }
 }
