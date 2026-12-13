@@ -18,9 +18,8 @@ if ($baseActual !== getenv('NUVI_DB_NAME')) {
     throw new RuntimeException('La conexión no corresponde a la base de pruebas.');
 }
 
-mysqli_begin_transaction($conexion);
+$codigo = 'CSVTEST-' . bin2hex(random_bytes(4));
 try {
-    $codigo = 'CSVTEST-' . bin2hex(random_bytes(4));
     $csv1 = "codigo_barras,nombre,marca,unidad_medida,precio_compra,precio_venta,stock,categoria,activo\n"
         . "{$codigo},Producto Prueba CSV,Marca A,pza,10.00,15.50,8,General,1\n";
     $analisis1 = nuviCsvAnalizarContenido($csv1, nuviCsvObtenerCodigosExistentes($conexion));
@@ -49,7 +48,13 @@ try {
         throw new RuntimeException('La configuración USB de impresora no persistió correctamente.');
     }
 } finally {
-    mysqli_rollback($conexion);
+    $stmtDel = mysqli_prepare($conexion, 'DELETE FROM productos WHERE codigo_barras = ?');
+    if ($stmtDel) {
+        mysqli_stmt_bind_param($stmtDel, 's', $codigo);
+        mysqli_stmt_execute($stmtDel);
+        mysqli_stmt_close($stmtDel);
+    }
+    @mysqli_query($conexion, 'DELETE FROM configuracion_impresora_ticket WHERE id = 1');
 }
 
 echo "OK: persistencia DB de importación CSV y configuración impresora USB.\n";

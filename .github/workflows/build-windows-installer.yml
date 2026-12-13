@@ -93,14 +93,16 @@ jobs:
           extensions: mysqli, mbstring, json
       - name: Wait for MariaDB and prepare schema
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-client >/dev/null
-          for i in $(seq 1 20); do
-            if mariadb-admin ping -h 127.0.0.1 -u root -pnuvi_ci_root --silent; then
-              break
-            fi
-            sleep 2
-          done
-          mariadb -h 127.0.0.1 -u root -pnuvi_ci_root tienda_nuvi_test < database/schema.sql
+          php -r '
+            for ($i = 0; $i < 30; $i++) {
+              $db = @mysqli_connect(getenv("NUVI_DB_HOST"), getenv("NUVI_DB_USER"), getenv("NUVI_DB_PASSWORD"), getenv("NUVI_DB_NAME"));
+              if ($db) { mysqli_close($db); echo "MariaDB lista.\n"; exit(0); }
+              sleep(1);
+            }
+            fwrite(STDERR, "No se pudo conectar a MariaDB: " . mysqli_connect_error() . "\n");
+            exit(1);
+          '
+          php tools/importar_esquema_inicial.php
           php tools/ejecutar_migraciones_instalacion.php
       - name: Run MariaDB integration tests
         run: |

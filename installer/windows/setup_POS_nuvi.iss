@@ -3,7 +3,7 @@
 [Setup]
 AppId={{A581AF09-111C-4EB2-9538-02C42293DA02}
 AppName=Tienda Nuvi POS
-AppVersion=1.5.0
+AppVersion=1.5.1
 AppPublisher=Tienda Nuvi
 DefaultDirName=C:\xampp\htdocs\tienda-nuvi
 DisableDirPage=yes

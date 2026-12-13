@@ -47,7 +47,7 @@ TOTAL_PASOS=6
 mostrar_banner() {
     printf '\n'
     printf '   %s/\\_____/\\%s       %s╔══════════════════════════════════════════╗%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_RESET"
-    printf '  %s/  o   o  \\%s      %s║%s   TIENDA NUVI POS · Actualizador v1.5.0  %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BOLD$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
+    printf '  %s/  o   o  \\%s      %s║%s   TIENDA NUVI POS · Actualizador v1.5.1  %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BOLD$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
     printf ' %s( ==  ^  == )%s     %s║%s  Conserva BD, config, logs e identidad   %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
     printf '  %s)         (%s      %s╚══════════════════════════════════════════╝%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_RESET"
     printf ' %s(           )%s\n' "$C_CYAN" "$C_RESET"
@@ -181,5 +181,5 @@ if (( SOLO_ARCHIVOS == 0 )); then
     fi
 fi
 
-printf '\n%s✓ Actualización a Tienda Nuvi POS v1.5.0 completada.%s\n' "$C_VERDE$C_BOLD" "$C_RESET"
+printf '\n%s✓ Actualización a Tienda Nuvi POS v1.5.1 completada.%s\n' "$C_VERDE$C_BOLD" "$C_RESET"
 printf '  Respaldo previo: %s\n' "$BACKUP_DIR"

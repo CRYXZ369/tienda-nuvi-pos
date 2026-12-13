@@ -14,7 +14,7 @@ $mysqldump = Join-Path $xamppRoot 'mysql\bin\mysqldump.exe'
 function Show-NuviUpdateBanner {
     $banner = @'
     /\_____/\       ╔══════════════════════════════════════════╗
-   /  o   o  \      ║   TIENDA NUVI POS · Actualizador v1.5.0  ║
+   /  o   o  \      ║   TIENDA NUVI POS · Actualizador v1.5.1  ║
   ( ==  ^  == )     ║  Conserva BD, config, logs e identidad   ║
    )         (      ╚══════════════════════════════════════════╝
   (           )
@@ -95,7 +95,7 @@ try {
 
     Show-UpdateProgress -Step 5 -Total 5 -Title 'Actualización completada'
     Write-Host ''
-    Write-Host '✓ Tienda Nuvi POS actualizado a v1.5.0.' -ForegroundColor Green
+    Write-Host '✓ Tienda Nuvi POS actualizado a v1.5.1.' -ForegroundColor Green
     Write-Host "  Respaldo previo: $backupDir"
 } finally {
     Remove-Item $optionFile -Force -ErrorAction SilentlyContinue
