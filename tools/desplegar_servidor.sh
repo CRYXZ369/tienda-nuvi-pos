@@ -39,6 +39,7 @@ done
 echo "=== 2. Ejecutando pruebas rápidas ==="
 for t in \
     tests/csrf_y_inventario_test.php \
+    tests/identidad_negocio_test.php \
     tests/venta_libre_test.php \
     tests/fecha_corte_test.php \
     tests/auth_solicitud_test.php \

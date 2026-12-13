@@ -9,6 +9,7 @@ require_once('comisiones_terminal.php');
 require_once('auditoria_utils.php');
 require_once('impresion_ticket_utils.php');
 require_once('ventas_utils.php');
+require_once('identidad_negocio_utils.php');
 
 function nuviConfigTienePrecisionDecimal(mysqli $conexion, string $tabla, string $columna, int $escalaMinima): bool
 {
@@ -43,13 +44,14 @@ $terminales = $esquemaListo ? nuviObtenerTerminalesPago($conexion, false) : [];
 $configImpresora = isset($conexion) && $conexion instanceof mysqli
     ? nuviObtenerConfigImpresora($conexion)
     : nuviImpresionConfigPredeterminada();
+$identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion instanceof mysqli ? $conexion : null);
 ?>
 <!doctype html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Terminales de tarjeta | Tienda Nuvi</title>
+    <title>Mi Negocio y Configuración | <?php echo htmlspecialchars($identidadNegocio['nombre'], ENT_QUOTES, 'UTF-8'); ?></title>
     <?php renderAppHeaderStyles(); ?>
     <style>
         body { margin:0; padding:16px; background:#f4f6f8; color:#172033; font-family:Segoe UI,system-ui,sans-serif; }
@@ -61,8 +63,8 @@ $configImpresora = isset($conexion) && $conexion instanceof mysqli
         .warning { color:#92400e; background:#fffbeb; border:1px solid #fcd34d; } .success { color:#166534; background:#ecfdf5; border:1px solid #86efac; }
         .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
         label { display:block; font-weight:700; color:#334155; margin-bottom:6px; }
-        input { width:100%; box-sizing:border-box; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; }
-        input:focus { outline:3px solid #bfdbfe; border-color:#2563eb; }
+        input, select { width:100%; box-sizing:border-box; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; background:#fff; color:#172033; }
+        input:focus, select:focus { outline:3px solid #bfdbfe; border-color:#2563eb; }
         .check { display:flex; gap:8px; align-items:center; margin-top:10px; font-weight:600; } .check input { width:auto; }
         .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
         button { border:0; border-radius:8px; padding:10px 14px; color:white; background:#2563eb; font:inherit; font-weight:700; cursor:pointer; }
@@ -85,8 +87,30 @@ $configImpresora = isset($conexion) && $conexion instanceof mysqli
         html.nuvi-tema-oscuro .intro,
         html.nuvi-tema-oscuro .muted,
         html.nuvi-tema-oscuro th { color:#cbd5e1; }
-        html.nuvi-tema-oscuro input { background:#0f172a; color:#f8fafc; border-color:#475569; }
-        html.nuvi-tema-oscuro input:focus { outline-color:#2563eb; border-color:#60a5fa; }
+        html.nuvi-tema-oscuro input, html.nuvi-tema-oscuro select { background:#0f172a; color:#f8fafc; border-color:#475569; }
+        html.nuvi-tema-oscuro input:focus, html.nuvi-tema-oscuro select:focus { outline-color:#2563eb; border-color:#60a5fa; }
+        .identidad-layout { display:grid; grid-template-columns:1.35fr 1fr; gap:18px; align-items:start; margin-top:14px; }
+        .iconos-rapidos { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+        .icono-chip { background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; border-radius:8px; padding:6px 10px; font-size:1.1rem; cursor:pointer; }
+        .icono-chip.activo { background:#dbeafe; border-color:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,.22); }
+        .preview-box { border:1px solid #cbd5e1; border-radius:12px; padding:14px; background:#f8fafc; }
+        .preview-header { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; background:#fff; border:1px solid #e2e8f0; margin-bottom:12px; }
+        .preview-mark { width:40px; height:40px; border-radius:11px; display:inline-flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#2563eb,#0f766e); color:#fff; font-weight:800; font-size:1.2rem; overflow:hidden; flex-shrink:0; }
+        .preview-mark img { width:100%; height:100%; object-fit:cover; display:block; }
+        .ticket-mini { width:100%; max-width:270px; margin:0 auto; background:#fff; color:#111827; padding:12px; border-radius:8px; border:1px dashed #94a3b8; font:12px/1.35 Arial,sans-serif; text-align:center; }
+        .ticket-mini.estilo-moderno h4 { text-transform:uppercase; letter-spacing:.5px; border-bottom:2px solid #111827; padding-bottom:4px; }
+        .ticket-mini h4 { margin:4px 0 2px; font-size:14px; color:#111827 !important; }
+        .ticket-mini .ticket-sep { border-top:1px dashed #334155; margin:8px 0; }
+        .ticket-mini.estilo-moderno .ticket-sep { border-top:1.5px solid #111827; }
+        .ticket-mini.estilo-minimalista .ticket-sep { border-top:1px dotted #64748b; }
+        .ticket-mini .ticket-logo img { max-width:64px; max-height:48px; object-fit:contain; filter:grayscale(100%) contrast(120%); }
+        .msg-estado { min-height:1.3rem; margin-top:10px; font-weight:700; }
+        .msg-estado.ok { color:#15803d; } .msg-estado.error { color:#b91c1c; }
+        html.nuvi-tema-oscuro .icono-chip { background:#1e293b; color:#f8fafc; border-color:#475569; }
+        html.nuvi-tema-oscuro .icono-chip.activo { background:#1d4ed8; border-color:#93c5fd; }
+        html.nuvi-tema-oscuro .preview-box { background:#0f172a; border-color:#334155; }
+        html.nuvi-tema-oscuro .preview-header { background:#172033; border-color:#334155; }
+        @media(max-width:860px) { .identidad-layout { grid-template-columns:1fr; } }
         html.nuvi-tema-oscuro th,
         html.nuvi-tema-oscuro td { border-color:#334155; }
         html.nuvi-tema-oscuro .pill { background:#1d3557; color:#bfdbfe; }
@@ -98,10 +122,82 @@ $configImpresora = isset($conexion) && $conexion instanceof mysqli
     </style>
 </head>
 <body>
-    <?php renderAppHeader('terminales', true); ?>
+    <?php renderAppHeader('configuracion', true); ?>
     <main>
+        <section class="panel" id="panel-identidad">
+            <h1>🏪 Identidad del negocio</h1>
+            <p class="intro">Personaliza el nombre, ubicación, teléfono, logo y estilo de ticket de tu tienda. Se refleja automáticamente en la barra superior, el inicio de sesión y los tickets.</p>
+            <form id="form-identidad">
+                <div class="identidad-layout">
+                    <div>
+                        <div class="grid">
+                            <div><label for="id-nombre">Nombre del negocio *</label><input id="id-nombre" maxlength="80" required placeholder="Ej. Abarrotes La Esquina"></div>
+                            <div><label for="id-eslogan">Eslogan o giro (opcional)</label><input id="id-eslogan" maxlength="100" placeholder="Ej. Abarrotes, cremería y más"></div>
+                            <div><label for="id-ubicacion">Ubicación / dirección (opcional)</label><input id="id-ubicacion" maxlength="180" placeholder="Ej. Calle Hidalgo #42, Centro"></div>
+                            <div><label for="id-telefono">Teléfono / WhatsApp (opcional)</label><input id="id-telefono" maxlength="40" placeholder="Ej. 55 1234 5678"></div>
+                            <div><label for="id-rfc">RFC / NIT / ID fiscal (opcional)</label><input id="id-rfc" maxlength="30" placeholder="Opcional en ticket"></div>
+                            <div><label for="id-horario">Horario de atención (opcional)</label><input id="id-horario" maxlength="80" placeholder="Ej. Lun-Dom 8:00 a 21:00"></div>
+                            <div><label for="id-leyenda">Leyenda al pie del ticket</label><input id="id-leyenda" maxlength="160" placeholder="¡Gracias por su compra!"></div>
+                            <div>
+                                <label for="id-estilo">Diseño del ticket</label>
+                                <select id="id-estilo">
+                                    <option value="clasico">Clásico (líneas punteadas)</option>
+                                    <option value="moderno">Moderno (encabezado destacado)</option>
+                                    <option value="minimalista">Minimalista (compacto)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="margin-top:12px;">
+                            <label for="id-icono">Icono del negocio (opcional, si no subes foto)</label>
+                            <input id="id-icono" maxlength="16" placeholder="Ej. 🏪 (dejar vacío usa la inicial)" style="max-width:260px;">
+                            <div class="iconos-rapidos" id="iconos-rapidos">
+                                <?php foreach (['🏪', '🛒', '🍎', '🥖', '☕', '💊', '🧰', '🐾', '🛍️', '🦋'] as $emoji): ?>
+                                    <button type="button" class="icono-chip" data-icono="<?php echo $emoji; ?>"><?php echo $emoji; ?></button>
+                                <?php endforeach; ?>
+                                <button type="button" class="icono-chip secondary" data-icono="">Sin icono</button>
+                            </div>
+                        </div>
+                        <div style="margin-top:12px;">
+                            <label for="id-foto">Foto o logotipo (PNG, JPG o WEBP)</label>
+                            <div class="actions" style="margin-top:6px;">
+                                <input id="id-foto" type="file" accept="image/png,image/jpeg,image/webp" style="max-width:320px;">
+                                <button id="btn-quitar-foto" type="button" class="secondary">Quitar foto</button>
+                            </div>
+                            <small class="muted">Se optimiza automáticamente (máx. 256×256 px) para cargar instantáneo en tablets y tickets.</small>
+                        </div>
+                        <label class="check" for="id-mariposa-termica"><input id="id-mariposa-termica" type="checkbox"> Mostrar emblema gráfico en impresora térmica (ESC/POS)</label>
+                        <div class="actions"><button id="guardar-identidad" type="submit">Guardar identidad</button></div>
+                        <div id="mensaje-identidad" class="msg-estado" role="status"></div>
+                    </div>
+                    <div class="preview-box">
+                        <strong style="display:block; margin-bottom:8px;">Vista previa en barra superior</strong>
+                        <div class="preview-header">
+                            <div class="preview-mark" id="prev-mark">T</div>
+                            <div>
+                                <div id="prev-header-nombre" style="font-weight:800;">Tienda Nuvi</div>
+                                <div id="prev-header-sub" class="muted" style="font-size:.82rem;">Punto de venta e inventario</div>
+                            </div>
+                        </div>
+                        <strong style="display:block; margin-bottom:8px;">Vista previa del ticket</strong>
+                        <div class="ticket-mini" id="prev-ticket">
+                            <div id="prev-ticket-marca" class="ticket-logo"></div>
+                            <h4 id="prev-ticket-nombre">Tienda Nuvi</h4>
+                            <div id="prev-ticket-eslogan" style="font-size:11px; color:#475569;"></div>
+                            <div id="prev-ticket-datos" style="font-size:11px; color:#334155;"></div>
+                            <div class="ticket-sep"></div>
+                            <div style="text-align:left; font-size:11px;">1 x Producto demo ......... $25.00</div>
+                            <div class="ticket-sep"></div>
+                            <div style="text-align:right; font-weight:800;">TOTAL: $25.00</div>
+                            <div class="ticket-sep"></div>
+                            <div id="prev-ticket-leyenda" style="font-size:11px;">¡Gracias por su compra!</div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </section>
+
         <section class="panel">
-            <h1>💳 Terminales de tarjeta</h1>
+            <h2>💳 Terminales de tarjeta</h2>
             <p class="intro">Configura cada terminal una sola vez. En el punto de venta el cajero sólo elige cuál usará y Nuvi calcula el cargo que debe cubrir el cliente.</p>
             <?php if (!$esquemaListo || !$idempotenciaLista): ?>
                 <div class="notice warning"><strong>Falta preparar la base de datos.</strong> La migración conserva la configuración anterior como una terminal inicial y habilita la protección contra reintentos duplicados; no altera ventas ni inventario existentes.
@@ -276,6 +372,184 @@ $configImpresora = isset($conexion) && $conexion instanceof mysqli
         });
         aplicarConfigImpresora();
         render(); ejemplo();
+
+        let identidadActual = <?php echo json_encode($identidadNegocio, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
+        const mensajeIdentidad = (texto, error = false) => {
+            const el = $('mensaje-identidad');
+            el.textContent = texto;
+            el.className = 'msg-estado ' + (error ? 'error' : 'ok');
+        };
+        const actualizarVistasIdentidad = (datos) => {
+            const nombre = (datos.nombre || 'Tienda Nuvi').trim() || 'Tienda Nuvi';
+            const eslogan = (datos.eslogan || '').trim();
+            const ubicacion = (datos.ubicacion || '').trim();
+            const sub = eslogan || ubicacion || 'Navegación rápida del sistema';
+            const icono = (datos.icono_emoji || '').trim();
+            const logo = (datos.logo_data_uri || '').trim();
+
+            $('prev-header-nombre').textContent = nombre;
+            $('prev-header-sub').textContent = sub;
+            const prevMark = $('prev-mark');
+            prevMark.innerHTML = '';
+            if (logo) {
+                const img = document.createElement('img');
+                img.src = logo;
+                img.alt = nombre;
+                prevMark.appendChild(img);
+            } else {
+                prevMark.textContent = icono || nombre.charAt(0).toUpperCase();
+            }
+
+            const ticket = $('prev-ticket');
+            ticket.className = 'ticket-mini estilo-' + (datos.estilo_ticket || 'clasico');
+            const marca = $('prev-ticket-marca');
+            marca.innerHTML = '';
+            marca.style.fontSize = '';
+            if (logo) {
+                const img = document.createElement('img');
+                img.src = logo;
+                img.alt = '';
+                marca.appendChild(img);
+            } else if (icono) {
+                marca.style.fontSize = '20px';
+                marca.textContent = icono;
+            }
+            $('prev-ticket-nombre').textContent = nombre;
+            $('prev-ticket-eslogan').textContent = eslogan;
+            const lineasDatos = [
+                ubicacion,
+                datos.telefono ? 'Tel: ' + datos.telefono : '',
+                datos.rfc ? 'RFC/ID: ' + datos.rfc : '',
+                datos.horario ? 'Horario: ' + datos.horario : ''
+            ].filter(Boolean);
+            const datosEl = $('prev-ticket-datos');
+            datosEl.innerHTML = '';
+            lineasDatos.forEach(linea => {
+                const div = document.createElement('div');
+                div.textContent = linea;
+                datosEl.appendChild(div);
+            });
+            $('prev-ticket-leyenda').textContent = (datos.leyenda_ticket || '¡Gracias por su compra!').trim();
+        };
+        const leerFormularioIdentidad = () => ({
+            nombre: $('id-nombre').value.trim(),
+            eslogan: $('id-eslogan').value.trim(),
+            ubicacion: $('id-ubicacion').value.trim(),
+            telefono: $('id-telefono').value.trim(),
+            rfc: $('id-rfc').value.trim(),
+            horario: $('id-horario').value.trim(),
+            leyenda_ticket: $('id-leyenda').value.trim(),
+            estilo_ticket: $('id-estilo').value,
+            icono_emoji: $('id-icono').value.trim(),
+            logo_data_uri: identidadActual.logo_data_uri || '',
+            mostrar_mariposa_termica: $('id-mariposa-termica').checked
+        });
+        const aplicarFormularioIdentidad = (datos) => {
+            identidadActual = { ...datos };
+            $('id-nombre').value = datos.nombre || '';
+            $('id-eslogan').value = datos.eslogan || '';
+            $('id-ubicacion').value = datos.ubicacion || '';
+            $('id-telefono').value = datos.telefono || '';
+            $('id-rfc').value = datos.rfc || '';
+            $('id-horario').value = datos.horario || '';
+            $('id-leyenda').value = datos.leyenda_ticket || '';
+            $('id-estilo').value = datos.estilo_ticket || 'clasico';
+            $('id-icono').value = datos.icono_emoji || '';
+            $('id-mariposa-termica').checked = Boolean(datos.mostrar_mariposa_termica);
+            document.querySelectorAll('#iconos-rapidos .icono-chip').forEach(btn => {
+                btn.classList.toggle('activo', btn.dataset.icono === $('id-icono').value);
+            });
+            actualizarVistasIdentidad(identidadActual);
+        };
+        const actualizarHeaderEnVivo = (datos) => {
+            const titleEl = $('nuvi-header-brand-title');
+            const subEl = $('nuvi-header-brand-subtitle');
+            const markEl = $('nuvi-header-brand-mark');
+            if (titleEl) titleEl.textContent = datos.nombre;
+            if (subEl) subEl.textContent = datos.eslogan || datos.ubicacion || 'Navegación rápida del sistema';
+            if (markEl) {
+                markEl.innerHTML = '';
+                if (datos.logo_data_uri) {
+                    const img = document.createElement('img');
+                    img.className = 'app-brand-logo';
+                    img.src = datos.logo_data_uri;
+                    img.alt = datos.nombre;
+                    markEl.appendChild(img);
+                } else {
+                    markEl.textContent = datos.icono_emoji || datos.nombre.charAt(0).toUpperCase();
+                }
+            }
+        };
+        ['id-nombre', 'id-eslogan', 'id-ubicacion', 'id-telefono', 'id-rfc', 'id-horario', 'id-leyenda', 'id-estilo', 'id-icono', 'id-mariposa-termica']
+            .forEach(id => {
+                $(id).addEventListener('input', () => actualizarVistasIdentidad(leerFormularioIdentidad()));
+                $(id).addEventListener('change', () => actualizarVistasIdentidad(leerFormularioIdentidad()));
+            });
+        document.querySelectorAll('#iconos-rapidos .icono-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                $('id-icono').value = btn.dataset.icono || '';
+                document.querySelectorAll('#iconos-rapidos .icono-chip').forEach(b => b.classList.toggle('activo', b === btn));
+                actualizarVistasIdentidad(leerFormularioIdentidad());
+            });
+        });
+        $('id-foto').addEventListener('change', event => {
+            const archivo = event.target.files && event.target.files[0];
+            if (!archivo) return;
+            if (!/^image\/(png|jpeg|webp)$/i.test(archivo.type)) {
+                mensajeIdentidad('Elige una imagen PNG, JPG o WEBP.', true);
+                event.target.value = '';
+                return;
+            }
+            const lector = new FileReader();
+            lector.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const max = 256;
+                    const escala = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+                    const w = Math.max(1, Math.round(img.width * escala));
+                    const h = Math.max(1, Math.round(img.height * escala));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const salida = archivo.type === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.86);
+                    identidadActual.logo_data_uri = salida;
+                    actualizarVistasIdentidad(leerFormularioIdentidad());
+                    mensajeIdentidad('Foto preparada. Pulsa "Guardar identidad" para aplicarla.');
+                };
+                img.src = lector.result;
+            };
+            lector.readAsDataURL(archivo);
+        });
+        $('btn-quitar-foto').addEventListener('click', () => {
+            identidadActual.logo_data_uri = '';
+            $('id-foto').value = '';
+            actualizarVistasIdentidad(leerFormularioIdentidad());
+        });
+        $('form-identidad').addEventListener('submit', async event => {
+            event.preventDefault();
+            const boton = $('guardar-identidad');
+            boton.disabled = true;
+            try {
+                const payload = leerFormularioIdentidad();
+                const respuesta = await fetch('guardar_identidad_negocio.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Nuvi-CSRF': <?php echo json_encode(nuviTokenCsrf()); ?> },
+                    body: JSON.stringify(payload)
+                });
+                const datos = await respuesta.json();
+                if (!respuesta.ok || !datos.success) throw new Error(datos.message || 'No se pudo guardar la identidad.');
+                aplicarFormularioIdentidad(datos.identidad);
+                actualizarHeaderEnVivo(datos.identidad);
+                mensajeIdentidad('Identidad guardada. Ya se aplica en el encabezado, login y tickets.');
+            } catch (error) {
+                mensajeIdentidad(error.message, true);
+            } finally {
+                boton.disabled = false;
+            }
+        });
+        aplicarFormularioIdentidad(identidadActual);
     </script>
 </body>
 </html>

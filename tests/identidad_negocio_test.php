@@ -1,0 +1,101 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../identidad_negocio_utils.php';
+require_once __DIR__ . '/../impresion_ticket_utils.php';
+
+// 1. Valores predeterminados seguros y sin nombre de tienda fijo de otro negocio en UI genérica.
+$predeterminada = nuviIdentidadPredeterminada();
+if (($predeterminada['nombre'] ?? '') === '') {
+    fwrite(STDERR, "La identidad predeterminada debe tener nombre.\n");
+    exit(1);
+}
+
+// 2. Normalización y validación de estilo/campos.
+$normalizada = nuviIdentidadNormalizar([
+    'nombre' => "  Abarrotes\tEl Sol  ",
+    'eslogan' => 'Frutas y abarrotes',
+    'ubicacion' => 'Av. Reforma #120',
+    'telefono' => '55 9999 0000',
+    'rfc' => 'XAXX010101000',
+    'horario' => '8:00 a 21:00',
+    'leyenda_ticket' => '¡Vuelva pronto!',
+    'estilo_ticket' => 'moderno',
+    'icono_emoji' => '🛒',
+    'logo_data_uri' => '',
+    'mostrar_mariposa_termica' => false,
+]);
+if ($normalizada['nombre'] !== 'Abarrotes El Sol' || $normalizada['estilo_ticket'] !== 'moderno') {
+    fwrite(STDERR, "Falló normalización de identidad.\n");
+    exit(1);
+}
+
+// Estilo inválido cae en 'clasico'.
+$estiloInvalido = nuviIdentidadNormalizar(['nombre' => 'Tienda Demo', 'estilo_ticket' => 'inexistente']);
+if ($estiloInvalido['estilo_ticket'] !== 'clasico') {
+    fwrite(STDERR, "Un estilo desconocido debe caer en clasico.\n");
+    exit(1);
+}
+
+// 3. Validación de logo data URI: rechaza SVG/texto, acepta PNG real en base64.
+$rechazoSvg = false;
+try {
+    nuviValidarLogoDataUri('data:image/svg+xml;base64,' . base64_encode('<svg></svg>'));
+} catch (InvalidArgumentException $e) {
+    $rechazoSvg = true;
+}
+if (!$rechazoSvg) {
+    fwrite(STDERR, "Debe rechazar logos SVG.\n");
+    exit(1);
+}
+
+$pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+$logoValido = nuviValidarLogoDataUri('data:image/png;base64,' . $pngBase64);
+if (strpos($logoValido, 'data:image/png;base64,') !== 0) {
+    fwrite(STDERR, "Debe aceptar PNG válido en data URI.\n");
+    exit(1);
+}
+
+// 4. Mapeo hacia configuración de ticket y ESC/POS con/sin mariposa.
+$ticketCfg = nuviIdentidadConfigTicket($normalizada);
+if ($ticketCfg['direccion'] !== 'Av. Reforma #120' || $ticketCfg['estilo_ticket'] !== 'moderno') {
+    fwrite(STDERR, "Mapeo de ticket incorrecto.\n");
+    exit(1);
+}
+
+$escPosSinMariposa = nuviImpresionEncabezadoEscPos($ticketCfg);
+if (strpos($escPosSinMariposa, "\x1B*") !== false || strpos($escPosSinMariposa, 'Abarrotes El Sol') === false) {
+    fwrite(STDERR, "ESC/POS no debe incluir mariposa cuando mostrar_mariposa_termica es false.\n");
+    exit(1);
+}
+
+$ticketCfg['mostrar_mariposa_termica'] = true;
+$escPosConMariposa = nuviImpresionEncabezadoEscPos($ticketCfg);
+if (strpos($escPosConMariposa, "\x1B*") === false) {
+    fwrite(STDERR, "ESC/POS debe incluir mariposa cuando mostrar_mariposa_termica es true.\n");
+    exit(1);
+}
+
+// 5. Endpoint guardar_identidad_negocio protegido por rol + CSRF.
+$guardarSrc = file_get_contents(__DIR__ . '/../guardar_identidad_negocio.php');
+if ($guardarSrc === false
+    || strpos($guardarSrc, "tienePermiso(['admin'])") === false
+    || strpos($guardarSrc, 'nuviRequerirCsrf()') === false
+) {
+    fwrite(STDERR, "guardar_identidad_negocio.php debe exigir rol admin y CSRF.\n");
+    exit(1);
+}
+
+// 6. Correcciones de rutas y respaldo en scripts de VM/servidor.
+$httpsScript = file_get_contents(__DIR__ . '/../tools/instalar_https_local_nuvi.sh');
+if ($httpsScript === false || strpos($httpsScript, '$WEB_DIR/Tienda') !== false || strpos($httpsScript, 'APP_DIR="$ROOT_DIR"') === false) {
+    fwrite(STDERR, "tools/instalar_https_local_nuvi.sh debe detectar ROOT_DIR dinámicamente.\n");
+    exit(1);
+}
+$backupScript = file_get_contents(__DIR__ . '/../tools/instalar_respaldo_local.sh');
+if ($backupScript === false || strpos($backupScript, 'NUVI_LOCAL_PHP') === false) {
+    fwrite(STDERR, "tools/instalar_respaldo_local.sh debe autogenerar backup.local.env desde local.php.\n");
+    exit(1);
+}
+
+echo "OK: identidad del negocio, validación de logos, tickets dinámicos y scripts portables.\n";

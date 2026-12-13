@@ -3,7 +3,13 @@ require_once __DIR__ . '/session_utils.php';
 require_once __DIR__ . '/csrf_utils.php';
 require_once __DIR__ . '/dispositivos_confianza_utils.php';
 require_once __DIR__ . '/app_header.php';
+require_once __DIR__ . '/identidad_negocio_utils.php';
 header('Cache-Control: no-store');
+$identidadLogin = nuviObtenerIdentidadNegocio();
+$nombreLogin = trim((string) ($identidadLogin['nombre'] ?? 'Tienda Nuvi')) ?: 'Tienda Nuvi';
+$subtituloLogin = trim((string) ($identidadLogin['eslogan'] ?? '')) ?: (trim((string) ($identidadLogin['ubicacion'] ?? '')) ?: 'Acceso al Sistema');
+$logoLogin = trim((string) ($identidadLogin['logo_data_uri'] ?? ''));
+$iconoLogin = trim((string) ($identidadLogin['icono_emoji'] ?? ''));
 $perfiles = [];
 $errorPerfiles = false;
 if (nuviConfianzaHttps() && nuviConfianzaCookies()) {
@@ -24,7 +30,7 @@ $csrf = htmlspecialchars(nuviTokenCsrf(), ENT_QUOTES, 'UTF-8');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Login | Login - Tienda Nuvi</title>
+    <title>Iniciar sesión · <?= htmlspecialchars($nombreLogin, ENT_QUOTES, 'UTF-8') ?></title>
     <?php renderNuviPwaHead(); ?>
     <style>
         body {
@@ -88,14 +94,24 @@ $csrf = htmlspecialchars(nuviTokenCsrf(), ENT_QUOTES, 'UTF-8');
         .aviso { color: #e2e8f0; line-height: 1.4; }
         label { display: block; color: #e2e8f0; margin: 12px 0; text-align: left; }
         input[type=checkbox] { width: auto; margin: 0 6px 0 0; }
+        .login-brand-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .login-brand-badge { width: 64px; height: 64px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #2563eb, #0f766e); color: #fff; font-size: 1.9rem; font-weight: 800; overflow: hidden; box-shadow: 0 10px 25px rgba(37, 99, 235, 0.35); }
+        .login-brand-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
     </style>
 </head>
 
 <body>
 
     <div class="login-box">
-        <h2>LOGIN TIENDA NUVI</h2>
-        <p style="color: #888;">Tienda Nuvi - Acceso al Sistema</p>
+        <div class="login-brand-wrap">
+            <?php if ($logoLogin !== ''): ?>
+                <div class="login-brand-badge"><img src="<?= htmlspecialchars($logoLogin, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($nombreLogin, ENT_QUOTES, 'UTF-8') ?>"></div>
+            <?php elseif ($iconoLogin !== ''): ?>
+                <div class="login-brand-badge"><?= htmlspecialchars($iconoLogin, ENT_QUOTES, 'UTF-8') ?></div>
+            <?php endif; ?>
+            <h2 style="margin:0;"><?= htmlspecialchars($nombreLogin, ENT_QUOTES, 'UTF-8') ?></h2>
+        </div>
+        <p style="color: #94a3b8; margin-top: 4px;"><?= htmlspecialchars($subtituloLogin, ENT_QUOTES, 'UTF-8') ?></p>
 
         <?php if (isset($_GET['error'])): ?>
             <p class="error">⚠️ Usuario o contraseña incorrectos</p>

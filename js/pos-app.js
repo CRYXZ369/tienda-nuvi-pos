@@ -2075,7 +2075,21 @@
                 })();
                 const detalleFiado = resumenFiado ? `<div class="credito"><strong>CRÉDITO / LIBRETA DIGITAL</strong><p>Cliente: ${nuvi_escaparTicketHtml(resumenFiado.cliente || 'Cliente')}</p><p>Importe fiado hoy: <strong>$${Number(resumenFiado.importe_fiado || ticket.totalProductos).toFixed(2)}</strong></p>${saldoFiado < -0.004 ? `<p>Saldo a favor: <strong>$${Math.abs(saldoFiado).toFixed(2)}</strong></p>` : `<p>${resumenFiado.saldo_es_foto ? 'Saldo tras esta venta' : 'Saldo vigente hoy'}: <strong>$${Math.max(0, saldoFiado).toFixed(2)}</strong></p>`}${saldoFiado > 0.004 && resumenFiado.configuracion_interes && fechaRecargo ? `<p>Próximo recargo: <strong>${fechaRecargo}</strong><br>Pague antes para evitarlo.</p><p>Estimado: +$${Number(resumenFiado.cargo_proximo || 0).toFixed(2)} (${Number(resumenFiado.porcentaje_proximo || 0).toFixed(2).replace(/\.00$/, '')}%)</p><p class="regla">Regla: 5% al cumplir la 1a semana; +10% por cada semana posterior sin abono.</p>` : saldoFiado <= 0.004 ? '<p>Sin recargo mientras no haya adeudo.</p>' : ''}<p class="firma">Firma cliente: __________________________</p></div>` : '';
                 const direccion = NUVI_CONFIG_TICKET.direccion ? `<div>${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.direccion)}</div>` : '';
-                const telefono = NUVI_CONFIG_TICKET.telefono ? `<div>${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.telefono)}</div>` : '';
+                const telefono = NUVI_CONFIG_TICKET.telefono ? `<div>Tel: ${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.telefono)}</div>` : '';
+                const rfc = NUVI_CONFIG_TICKET.rfc ? `<div>RFC/ID: ${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.rfc)}</div>` : '';
+                const horario = NUVI_CONFIG_TICKET.horario ? `<div>Horario: ${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.horario)}</div>` : '';
+                const eslogan = NUVI_CONFIG_TICKET.eslogan ? `<div class="eslogan">${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.eslogan)}</div>` : '';
+                const logoData = typeof NUVI_CONFIG_TICKET.logo_data_uri === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.test(NUVI_CONFIG_TICKET.logo_data_uri)
+                    ? NUVI_CONFIG_TICKET.logo_data_uri
+                    : '';
+                const marcaHtml = logoData
+                    ? `<div class="marca-logo"><img src="${logoData}" alt=""></div>`
+                    : (NUVI_CONFIG_TICKET.icono_emoji
+                        ? `<div class="marca">${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.icono_emoji)}</div>`
+                        : '');
+                const estiloTicket = ['clasico', 'moderno', 'minimalista'].includes(NUVI_CONFIG_TICKET.estilo_ticket)
+                    ? NUVI_CONFIG_TICKET.estilo_ticket
+                    : 'clasico';
                 const cajero = ticket.cajero ? `<div>Atendió: ${nuvi_escaparTicketHtml(ticket.cajero)}</div>` : '';
                 const nota = ticket.nota ? `<p class="nota">Nota: ${nuvi_escaparTicketHtml(ticket.nota)}</p>` : '';
                 const marcaCopia = esCopia ? '<div class="copia">*** COPIA ***</div>' : '';
@@ -2084,8 +2098,30 @@
                 ventana.document.open();
                 ventana.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${titulo}</title><style>
                     @page { size: 80mm auto; margin: 3mm; }
-                    * { box-sizing:border-box; } body { width:74mm; margin:0 auto; color:#000; background:#fff; font:12px/1.35 Arial,sans-serif; } h1 { margin:0 0 4px; text-align:center; font-size:16px; } .marca { margin:0; text-align:center; font-size:18px; line-height:1; } .copia { margin:4px 0 2px; text-align:center; font-weight:700; font-size:15px; letter-spacing:1px; } .center { text-align:center; } .linea { border-top:1px dashed #000; margin:8px 0; } table { width:100%; border-collapse:collapse; } td { padding:3px 0; vertical-align:top; } .num { text-align:right; white-space:nowrap; padding-left:6px; } .total { font-size:16px; font-weight:700; text-align:right; } p { margin:3px 0; } .nota { white-space:pre-wrap; } .credito { border:1px dashed #000; margin-top:8px; padding:7px; } .credito > strong { display:block; text-align:center; } .regla { font-size:10px; } .firma { margin-top:12px; } .legal { margin-top:10px; font-size:10px; text-align:center; }
-                </style></head><body><div class="marca" aria-label="Mariposa">🦋</div><h1>${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.nombre || 'Miscelánea Nuvi')}</h1>${marcaCopia}<div class="center">${direccion}${telefono}</div><div class="linea"></div><div>Venta: #${ticket.idVenta || 'pendiente'}</div><div>${nuvi_escaparTicketHtml(fecha)}</div>${cajero}<div class="linea"></div><table>${filas}</table><div class="linea"></div><div class="total">TOTAL PRODUCTOS: $${ticket.totalProductos.toFixed(2)}</div><p>Método: ${nuvi_escaparTicketHtml(nuvi_nombreMetodoTicket(ticket.metodoPago))}</p>${detallePago}${detalleFiado}${nota}<div class="linea"></div><div class="center">${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.leyenda || 'Gracias por su compra')}</div><div class="legal">Comprobante de venta; no sustituye una factura.</div></body></html>`);
+                    * { box-sizing:border-box; }
+                    body { width:74mm; margin:0 auto; color:#000; background:#fff; font:12px/1.35 Arial,sans-serif; }
+                    h1 { margin:2px 0 3px; text-align:center; font-size:16px; }
+                    .eslogan { text-align:center; font-size:11px; margin-bottom:3px; color:#333; }
+                    .marca { margin:0 0 2px; text-align:center; font-size:20px; line-height:1.1; }
+                    .marca-logo { text-align:center; margin:0 0 4px; }
+                    .marca-logo img { max-width:24mm; max-height:18mm; object-fit:contain; filter:grayscale(100%) contrast(125%); }
+                    .copia { margin:4px 0 2px; text-align:center; font-weight:700; font-size:15px; letter-spacing:1px; }
+                    .center { text-align:center; font-size:11px; }
+                    .linea { border-top:1px dashed #000; margin:8px 0; }
+                    body.estilo-moderno h1 { text-transform:uppercase; letter-spacing:0.6px; border-bottom:2px solid #000; padding-bottom:4px; }
+                    body.estilo-moderno .linea { border-top:1.5px solid #000; }
+                    body.estilo-moderno .total { background:#f1f5f9; padding:5px 6px; border-radius:4px; }
+                    body.estilo-minimalista .linea { border-top:1px dotted #555; margin:6px 0; }
+                    body.estilo-minimalista .marca-logo img { max-width:18mm; max-height:14mm; }
+                    table { width:100%; border-collapse:collapse; } td { padding:3px 0; vertical-align:top; }
+                    .num { text-align:right; white-space:nowrap; padding-left:6px; }
+                    .total { font-size:16px; font-weight:700; text-align:right; }
+                    p { margin:3px 0; } .nota { white-space:pre-wrap; }
+                    .credito { border:1px dashed #000; margin-top:8px; padding:7px; }
+                    .credito > strong { display:block; text-align:center; }
+                    .regla { font-size:10px; } .firma { margin-top:12px; }
+                    .legal { margin-top:10px; font-size:10px; text-align:center; }
+                </style></head><body class="estilo-${estiloTicket}">${marcaHtml}<h1>${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.nombre || 'Tienda Nuvi')}</h1>${eslogan}${marcaCopia}<div class="center">${direccion}${telefono}${rfc}${horario}</div><div class="linea"></div><div>Venta: #${ticket.idVenta || 'pendiente'}</div><div>${nuvi_escaparTicketHtml(fecha)}</div>${cajero}<div class="linea"></div><table>${filas}</table><div class="linea"></div><div class="total">TOTAL PRODUCTOS: $${ticket.totalProductos.toFixed(2)}</div><p>Método: ${nuvi_escaparTicketHtml(nuvi_nombreMetodoTicket(ticket.metodoPago))}</p>${detallePago}${detalleFiado}${nota}<div class="linea"></div><div class="center">${nuvi_escaparTicketHtml(NUVI_CONFIG_TICKET.leyenda || '¡Gracias por su compra!')}</div><div class="legal">Comprobante de venta; no sustituye una factura.</div></body></html>`);
                 ventana.document.close();
                 ventana.focus();
                 setTimeout(() => ventana.print(), 150);

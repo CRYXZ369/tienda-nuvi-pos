@@ -9,6 +9,7 @@
 
 require_once(__DIR__ . '/libreta_utils.php');
 require_once(__DIR__ . '/pagos_venta_utils.php');
+require_once(__DIR__ . '/identidad_negocio_utils.php');
 
 function nuviImpresionConfigPredeterminada(): array
 {
@@ -378,21 +379,9 @@ function nuviObtenerVentaParaTicket(mysqli $conexion, int $idVenta): array
     ];
 }
 
-function nuviImpresionConfigEncabezado(): array
+function nuviImpresionConfigEncabezado(?mysqli $conexion = null): array
 {
-    $config = ['nombre' => 'Miscelánea Nuvi', 'direccion' => '', 'telefono' => '', 'leyenda' => 'Gracias por su compra'];
-    $archivo = __DIR__ . '/config/ticket.local.php';
-    if (is_file($archivo)) {
-        $local = require $archivo;
-        if (is_array($local)) {
-            foreach ($config as $clave => $predeterminado) {
-                if (isset($local[$clave]) && is_scalar($local[$clave])) {
-                    $config[$clave] = nuviImpresionTextoCorto((string) $local[$clave], 180);
-                }
-            }
-        }
-    }
-    return $config;
+    return nuviIdentidadConfigTicket(nuviObtenerIdentidadNegocio($conexion));
 }
 
 function nuviImpresionCodificar(string $texto): string
@@ -469,22 +458,23 @@ function nuviImpresionEncabezadoEscPos(array $encabezado): string
     $ancho = 42;
     $anchoDoble = intdiv($ancho, 2);
     $salida = $esc . "a\x01";
-    $lineasNombre = nuviImpresionLineas((string) $encabezado['nombre'], $anchoDoble);
-    if (count($lineasNombre) === 1 && nuviImpresionMariposaEscPos() !== '') {
-        // Una mariposa a cada lado de Miscelánea Nuvi. El centrado por ESC a
-        // toma el conjunto completo (imagen + texto + imagen) como una línea.
+    $lineasNombre = nuviImpresionLineas((string) ($encabezado['nombre'] ?? 'Tienda Nuvi'), $anchoDoble);
+    $mostrarMariposa = !empty($encabezado['mostrar_mariposa_termica']);
+    if ($mostrarMariposa && count($lineasNombre) === 1 && nuviImpresionMariposaEscPos() !== '') {
+        // Opcional: emblema a cada lado cuando el negocio activa la mariposa térmica.
         $salida .= nuviImpresionMariposaEscPos(false, true);
         $salida .= $esc . "!\x20" . $lineasNombre[0] . $esc . "!\x00";
         $salida .= nuviImpresionMariposaEscPos(true, false) . "\n";
     } else {
-        // Una personalización extraordinariamente larga no debe cortar el
-        // encabezado; conserva el nombre y muestra el emblema arriba.
-        $salida .= nuviImpresionMariposaEscPos() . "\n";
-        $salida .= $esc . "!\x20" . nuviImpresionLineaCentrada((string) $encabezado['nombre'], $anchoDoble) . $esc . "!\x00";
+        if ($mostrarMariposa && nuviImpresionMariposaEscPos() !== '') {
+            $salida .= nuviImpresionMariposaEscPos() . "\n";
+        }
+        $salida .= $esc . "!\x20" . nuviImpresionLineaCentrada((string) ($encabezado['nombre'] ?? 'Tienda Nuvi'), $anchoDoble) . $esc . "!\x00";
     }
-    foreach (['direccion', 'telefono'] as $campo) {
+    foreach (['eslogan', 'direccion', 'telefono', 'rfc', 'horario'] as $campo) {
         if (!empty($encabezado[$campo])) {
-            $salida .= nuviImpresionLineaCentrada((string) $encabezado[$campo], $ancho);
+            $prefijo = $campo === 'telefono' ? 'Tel: ' : ($campo === 'rfc' ? 'RFC/ID: ' : '');
+            $salida .= nuviImpresionLineaCentrada($prefijo . (string) $encabezado[$campo], $ancho);
         }
     }
     return $salida;
@@ -507,6 +497,8 @@ function nuviConstruirTicketEscPos(array $datos, array $opciones = []): string
     $esc = "\x1B";
     $gs = "\x1D";
     $ancho = 42;
+    $estiloTicket = (string) ($encabezado['estilo_ticket'] ?? 'clasico');
+    $separador = $estiloTicket === 'moderno' ? str_repeat('=', $ancho) : ($estiloTicket === 'minimalista' ? str_repeat('.', $ancho) : str_repeat('-', $ancho));
     $salida = $esc . "@" . $esc . "t\x10";
     $salida .= nuviImpresionEncabezadoEscPos($encabezado);
     if ($esCopia) {
@@ -515,7 +507,7 @@ function nuviConstruirTicketEscPos(array $datos, array $opciones = []): string
         // inventario.
         $salida .= $esc . "a\x01" . $esc . "!\x08" . "*** COPIA ***\n" . $esc . "!\x00";
     }
-    $salida .= $esc . "a\x00" . str_repeat('-', $ancho) . "\n";
+    $salida .= $esc . "a\x00" . $separador . "\n";
     $fecha = strtotime((string) ($venta['fecha_venta'] ?? ''));
     $salida .= 'Venta #' . (int) $venta['id_venta'] . '  ' . ($fecha ? date('d/m/Y H:i', $fecha) : '') . "\n";
     if (!empty($venta['cajero'])) {

@@ -8,7 +8,11 @@ if (( EUID != 0 )); then
     exit 2
 fi
 
-IP_SERVIDOR="${1:-127.0.0.1}"
+IP_SERVIDOR="${1:-}"
+if [[ -z "$IP_SERVIDOR" ]]; then
+    IP_SERVIDOR="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+    IP_SERVIDOR="${IP_SERVIDOR:-127.0.0.1}"
+fi
 if [[ ! "$IP_SERVIDOR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
     echo 'Indica una IPv4 válida, por ejemplo 127.0.0.1.' >&2
     exit 2
@@ -23,8 +27,9 @@ done
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
-WEB_DIR='/var/www/html'
-APP_DIR="$WEB_DIR/Tienda"
+APP_DIR="$ROOT_DIR"
+WEB_DIR="$(dirname -- "$APP_DIR")"
+URL_PATH="$(basename -- "$APP_DIR")"
 CERT_DIR='/etc/ssl/nuvi-local-ca'
 CA_KEY="$CERT_DIR/nuvi-local-ca.key"
 CA_CRT="$CERT_DIR/nuvi-local-ca.crt"
@@ -74,7 +79,7 @@ else
     echo 'Creando la autoridad certificadora privada de Nuvi...'
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$CA_KEY"
     openssl req -x509 -new -sha256 -days 3650 -key "$CA_KEY" -out "$CA_CRT" \
-        -subj '/C=MX/O=Miscelanea Nuvi/CN=Nuvi LAN Local CA' \
+        -subj '/C=MX/O=Tienda Nuvi POS/CN=Nuvi LAN Local CA' \
         -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' \
         -addext 'keyUsage=critical,keyCertSign,cRLSign' \
         -addext 'subjectKeyIdentifier=hash'
@@ -158,7 +163,7 @@ respuesta=''
 verificado=0
 for intento in 1 2 3 4 5; do
     if respuesta="$(curl --fail --silent --show-error --noproxy '*' --connect-timeout 5 \
-        --cacert "$CA_CRT" "https://$IP_SERVIDOR/Tienda/health_check.php" 2>/dev/null)" \
+        --cacert "$CA_CRT" "https://$IP_SERVIDOR/$URL_PATH/health_check.php" 2>/dev/null)" \
         && [[ "$respuesta" == 'OK' ]]; then
         verificado=1
         break
@@ -174,7 +179,7 @@ fi
 
 echo
 echo 'HTTPS local de Nuvi quedó activo.'
-echo "Abre: https://$IP_SERVIDOR/Tienda/"
+echo "Abre: https://$IP_SERVIDOR/$URL_PATH/login.php"
 echo "Certificado público para instalar en las tablets: $CA_CRT"
 echo 'Antes de abrir esa dirección en una tablet, instala ese certificado como “Certificado de CA”.'
 echo 'No se redirigió HTTP automáticamente: conserva la dirección anterior mientras preparas cada dispositivo.'

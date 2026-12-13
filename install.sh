@@ -40,12 +40,13 @@ mostrar_banner() {
         clear || true
     fi
     printf '\n'
-    printf '%s   |\\      /|    %s╔══════════════════════════════════════════╗%s\n' "$C_CYAN" "$C_BOLD$C_CYAN" "$C_RESET"
-    printf '%s   | \\ —-<  |    %s║%s         TIENDA NUVI POS · v1.3.2         %s║%s\n' "$C_CYAN" "$C_BOLD$C_CYAN" "$C_BOLD$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
-    printf '%s   |        |    %s║%s  Instalador automático · Punto de Venta  %s║%s\n' "$C_CYAN" "$C_BOLD$C_CYAN" "$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
-    printf '%s   |  ò  ó  |    %s╚══════════════════════════════════════════╝%s\n' "$C_CYAN" "$C_BOLD$C_CYAN" "$C_RESET"
-    printf '%s    \\" ^   )       %sRápido · Seguro · Listo para mostrador%s\n' "$C_CYAN" "$C_DIM" "$C_RESET"
-    printf '%s     /    \\%s\n\n' "$C_CYAN" "$C_RESET"
+    printf '   %s/\\_____/\\%s       %s╔══════════════════════════════════════════╗%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_RESET"
+    printf '  %s/  o   o  \\%s      %s║%s         TIENDA NUVI POS · v1.4.0         %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BOLD$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
+    printf ' %s( ==  ^  == )%s     %s║%s  Instalador automático · Punto de Venta  %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
+    printf '  %s)         (%s      %s╚══════════════════════════════════════════╝%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_RESET"
+    printf ' %s(           )%s        %sRápido · Seguro · Listo para mostrador%s\n' "$C_CYAN" "$C_RESET" "$C_DIM" "$C_RESET"
+    printf '%s( (  )   (  ) )%s\n' "$C_CYAN" "$C_RESET"
+    printf '%s(__(__)___(__)__)%s\n\n' "$C_CYAN" "$C_RESET"
 }
 
 mostrar_progreso() {
@@ -278,8 +279,12 @@ mostrar_progreso 7 "$TOTAL_PASOS" 'Aplicando migraciones e índices de rendimien
 ejecutar_con_spinner 'Actualizando módulos e índices de BD' php "$APP_DIR/tools/ejecutar_migraciones_instalacion.php"
 
 mostrar_progreso 8 "$TOTAL_PASOS" 'Configurando Apache, compresión gzip y permisos'
+OWNER_USER="${SUDO_USER:-root}"
+if ! id "$OWNER_USER" >/dev/null 2>&1; then
+    OWNER_USER='root'
+fi
 mkdir -p "$APP_DIR/logs"
-chown -R "root:$WEB_GROUP" "$APP_DIR"
+chown -R "$OWNER_USER:$WEB_GROUP" "$APP_DIR"
 find "$APP_DIR" -type d -exec chmod 0750 {} +
 find "$APP_DIR" -type f -exec chmod 0640 {} +
 chmod 0770 "$APP_DIR/logs"

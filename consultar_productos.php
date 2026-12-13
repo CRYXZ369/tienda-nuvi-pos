@@ -6,6 +6,8 @@ require_once("csrf_utils.php");
 nuviTokenCsrf();
 include("conexion.php");
 require_once("app_header.php");
+require_once("identidad_negocio_utils.php");
+$identidadInventario = nuviObtenerIdentidadNegocio();
 ?>
 
 <!DOCTYPE html>
@@ -449,6 +451,7 @@ require_once("app_header.php");
     <script>
         // Mostrar productos inactivos en la vista de inventario (admin)
         window.BUSCAR_INCLUDE_INACTIVE = 1;
+        const NUVI_NOMBRE_NEGOCIO = <?php echo json_encode((string) ($identidadInventario['nombre'] ?? 'Tienda Nuvi'), JSON_UNESCAPED_UNICODE); ?>;
         const CRITICOS_CONFIG_KEY = 'nuvi_criticos_surtido_v1_<?php echo (int) ($_SESSION['id_usuario'] ?? 0); ?>';
         let productosCriticosActuales = [];
         let configuracionSurtidoCriticos = leerConfiguracionSurtidoCriticos();
@@ -518,7 +521,7 @@ require_once("app_header.php");
             const lineas = obtenerLineasSurtido();
             const diasObjetivo = configuracionSurtidoCriticos.diasEntrega + configuracionSurtidoCriticos.diasSeguridad;
             const encabezado = [
-                'LISTA DE SURTIDO · Miscelánea Nuvi',
+                `LISTA DE SURTIDO · ${NUVI_NOMBRE_NEGOCIO}`,
                 `Cobertura objetivo: ${diasObjetivo} días (${configuracionSurtidoCriticos.diasEntrega} de entrega + ${configuracionSurtidoCriticos.diasSeguridad} de colchón)`,
                 `Generada: ${new Date().toLocaleString('es-MX')}`,
                 ''
@@ -582,7 +585,7 @@ require_once("app_header.php");
             }
             ventana.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Lista de surtido</title><style>
                 body{font-family:Arial,sans-serif;color:#172033;margin:28px} h1{margin:0 0 6px;font-size:22px} p{margin:0 0 18px;color:#475569;font-size:13px} table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:9px;text-align:left;font-size:13px}th{background:#eaf1fb}small{color:#64748b}@media print{body{margin:14px}}
-            </style></head><body><h1>Lista de surtido · Miscelánea Nuvi</h1><p>Cobertura objetivo: ${diasObjetivo} días (${configuracionSurtidoCriticos.diasEntrega} de entrega + ${configuracionSurtidoCriticos.diasSeguridad} de colchón). Generada: ${escaparTextoSurtido(new Date().toLocaleString('es-MX'))}</p><table><thead><tr><th>#</th><th>Producto</th><th>Código</th><th>Pedir</th></tr></thead><tbody>${filas}</tbody></table></body></html>`);
+            </style></head><body><h1>Lista de surtido · ${escaparTextoSurtido(NUVI_NOMBRE_NEGOCIO)}</h1><p>Cobertura objetivo: ${diasObjetivo} días (${configuracionSurtidoCriticos.diasEntrega} de entrega + ${configuracionSurtidoCriticos.diasSeguridad} de colchón). Generada: ${escaparTextoSurtido(new Date().toLocaleString('es-MX'))}</p><table><thead><tr><th>#</th><th>Producto</th><th>Código</th><th>Pedir</th></tr></thead><tbody>${filas}</tbody></table></body></html>`);
             ventana.document.close();
             ventana.focus();
             ventana.print();

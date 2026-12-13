@@ -65,6 +65,15 @@ function renderAppHeaderStyles() {
             font-size: 1.1rem;
             font-weight: bold;
             flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .app-brand-logo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            border-radius: inherit;
         }
 
         .app-brand-text {
@@ -289,6 +298,25 @@ function renderAppHeaderStyles() {
 }
 
 function renderAppHeader($current = '', $compact = false) {
+    require_once __DIR__ . '/identidad_negocio_utils.php';
+    $identidad = nuviObtenerIdentidadNegocio();
+    $nombreNegocio = trim((string) ($identidad['nombre'] ?? 'Tienda Nuvi'));
+    if ($nombreNegocio === '') {
+        $nombreNegocio = 'Tienda Nuvi';
+    }
+    $subtituloNegocio = trim((string) ($identidad['eslogan'] ?? ''));
+    if ($subtituloNegocio === '') {
+        $subtituloNegocio = trim((string) ($identidad['ubicacion'] ?? ''));
+    }
+    if ($subtituloNegocio === '') {
+        $subtituloNegocio = 'Navegación rápida del sistema';
+    }
+    $iconoNegocio = trim((string) ($identidad['icono_emoji'] ?? ''));
+    $logoNegocio = trim((string) ($identidad['logo_data_uri'] ?? ''));
+    $inicialNegocio = function_exists('mb_strtoupper') && function_exists('mb_substr')
+        ? mb_strtoupper(mb_substr($nombreNegocio, 0, 1, 'UTF-8'), 'UTF-8')
+        : strtoupper(substr($nombreNegocio, 0, 1));
+
     $links = [
         ['key' => 'pos', 'href' => 'punto_de_venta.php', 'label' => 'Punto de Venta', 'icon' => '🛒'],
         ['key' => 'inventario', 'href' => 'consultar_productos.php', 'label' => 'Inventario', 'icon' => '📦'],
@@ -296,16 +324,25 @@ function renderAppHeader($current = '', $compact = false) {
         ['key' => 'corte', 'href' => 'corte_caja.php', 'label' => 'Corte', 'icon' => '📊'],
         ['key' => 'historial_cortes', 'href' => 'consultar_cortes.php', 'label' => 'Historial y estadísticas 📊', 'icon' => '📋'],
         ['key' => 'bitacora', 'href' => 'bitacora.php', 'label' => 'Bitácora', 'icon' => '🧾', 'roles' => ['admin']],
+        ['key' => 'configuracion', 'href' => 'configurar_terminal.php', 'label' => 'Mi Negocio', 'icon' => '🏪', 'roles' => ['admin']],
         ['key' => 'gestion_usuarios', 'href' => 'gestion_usuarios.php', 'label' => 'Admin Usuarios', 'icon' => '⚙️', 'roles' => ['admin']]
     ];
 
     echo '<div class="app-header-shell">';
     echo '<div class="app-header' . ($compact ? ' compact' : '') . '">';
     echo '<div class="app-brand">';
-    echo '<div class="app-brand-mark">N</div>';
+    echo '<div class="app-brand-mark" id="nuvi-header-brand-mark">';
+    if ($logoNegocio !== '') {
+        echo '<img class="app-brand-logo" src="' . htmlspecialchars($logoNegocio, ENT_QUOTES, 'UTF-8') . '" alt="' . htmlspecialchars($nombreNegocio, ENT_QUOTES, 'UTF-8') . '">';
+    } elseif ($iconoNegocio !== '') {
+        echo htmlspecialchars($iconoNegocio, ENT_QUOTES, 'UTF-8');
+    } else {
+        echo htmlspecialchars($inicialNegocio, ENT_QUOTES, 'UTF-8');
+    }
+    echo '</div>';
     echo '<div class="app-brand-text">';
-    echo '<div class="app-brand-title">Tienda Nuvi 1.2</div>';
-    echo '<div class="app-brand-subtitle">Navegación rápida del sistema</div>';
+    echo '<div class="app-brand-title" id="nuvi-header-brand-title">' . htmlspecialchars($nombreNegocio, ENT_QUOTES, 'UTF-8') . '</div>';
+    echo '<div class="app-brand-subtitle" id="nuvi-header-brand-subtitle">' . htmlspecialchars($subtituloNegocio, ENT_QUOTES, 'UTF-8') . '</div>';
     echo '</div>';
     echo '</div>';
     echo '<nav class="app-nav">';

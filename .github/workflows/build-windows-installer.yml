@@ -37,6 +37,7 @@ jobs:
         run: |
           for t in \
             tests/csrf_y_inventario_test.php \
+            tests/identidad_negocio_test.php \
             tests/venta_libre_test.php \
             tests/fecha_corte_test.php \
             tests/auth_solicitud_test.php \
@@ -57,7 +58,7 @@ jobs:
           mkdir -p dist /tmp/nuvi-pkg/tienda-nuvi-linux
           bash tools/copiar_archivos_instalacion.sh "$PWD" /tmp/nuvi-pkg/tienda-nuvi-linux
           tar -czf dist/tienda-nuvi-linux.tar.gz -C /tmp/nuvi-pkg tienda-nuvi-linux
-          for f in install.sh assets/pos.css assets/pos-oscuro.css js/pos-app.js js/html5-qrcode.min.js registrar_producto_venta_libre.php; do
+          for f in install.sh identidad_negocio_utils.php guardar_identidad_negocio.php assets/pos.css assets/pos-oscuro.css js/pos-app.js js/html5-qrcode.min.js registrar_producto_venta_libre.php; do
             tar -tzf dist/tienda-nuvi-linux.tar.gz | grep -q "tienda-nuvi-linux/$f$"
           done
       - uses: actions/upload-artifact@v4
@@ -168,7 +169,7 @@ jobs:
             Stop-Process -Id $setup.Id -Force
             throw 'El instalador no terminó la prueba en 30 segundos.'
           }
-          foreach ($f in @('login.php', 'assets\pos.css', 'assets\pos-oscuro.css', 'js\pos-app.js', 'js\html5-qrcode.min.js', 'registrar_producto_venta_libre.php')) {
+          foreach ($f in @('login.php', 'identidad_negocio_utils.php', 'guardar_identidad_negocio.php', 'assets\pos.css', 'assets\pos-oscuro.css', 'js\pos-app.js', 'js\html5-qrcode.min.js', 'registrar_producto_venta_libre.php')) {
             if (!(Test-Path (Join-Path 'C:\xampp\htdocs\tienda-nuvi' $f))) {
               throw "Falta archivo en la instalación Windows: $f"
             }

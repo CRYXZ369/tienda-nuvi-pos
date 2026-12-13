@@ -28,12 +28,13 @@ function Invoke-NuviPhp([string]$Script) {
 
 function Show-NuviBanner {
     $banner = @'
-   |\      /|    ╔══════════════════════════════════════════╗
-   | \ —-<  |    ║      TIENDA NUVI POS · Windows v1.3.2    ║
-   |        |    ║   Instalador automático · Punto de Venta ║
-   |  ò  ó  |    ╚══════════════════════════════════════════╝
-    \" ^   )       Rápido · Seguro · Listo para mostrador
-     /    \
+    /\_____/\       ╔══════════════════════════════════════════╗
+   /  o   o  \      ║      TIENDA NUVI POS · Windows v1.4.0    ║
+  ( ==  ^  == )     ║  Instalador automático · Punto de Venta  ║
+   )         (      ╚══════════════════════════════════════════╝
+  (           )        Rápido · Seguro · Listo para mostrador
+ ( (  )   (  ) )
+(__(__)___(__)__)
 '@
     Write-Host ''
     Write-Host $banner -ForegroundColor Cyan

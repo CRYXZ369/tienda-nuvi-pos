@@ -44,7 +44,15 @@ foreach ($migraciones as $migracion) {
 }
 
 require_once 'conexion.php';
+require_once 'identidad_negocio_utils.php';
 if (isset($conexion) && $conexion instanceof mysqli) {
+    if (!nuviIdentidadAsegurarTabla($conexion)) {
+        fwrite(STDERR, "No se pudo preparar configuracion_negocio.\n");
+        $_SESSION = [];
+        session_destroy();
+        exit(1);
+    }
+    fwrite(STDOUT, "OK configuracion_negocio\n");
     $tablasExtra = [
         "CREATE TABLE IF NOT EXISTS proveedor_agenda (
             id_proveedor INT UNSIGNED NOT NULL PRIMARY KEY,

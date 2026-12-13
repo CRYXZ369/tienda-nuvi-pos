@@ -5,29 +5,10 @@
     nuviTokenCsrf();
     session_write_close();
     require_once("app_header.php");
+    require_once("identidad_negocio_utils.php");
     $puedeAjustarSaldo = in_array($_SESSION['rol'] ?? '', ['admin', 'supervisor'], true);
-    // La información visible en tickets se mantiene local al servidor. El
-    // archivo local es opcional y no se publica en GitHub.
-    $configTicket = [
-        'nombre' => 'Miscelánea Nuvi',
-        'direccion' => '',
-        'telefono' => '',
-        'leyenda' => 'Gracias por su compra',
-    ];
-    $archivoTicketLocal = __DIR__ . '/config/ticket.local.php';
-    if (is_file($archivoTicketLocal)) {
-        $ticketLocal = require $archivoTicketLocal;
-        if (is_array($ticketLocal)) {
-            foreach ($configTicket as $claveTicket => $valorPredeterminado) {
-                if (isset($ticketLocal[$claveTicket]) && is_scalar($ticketLocal[$claveTicket])) {
-                    $textoTicket = trim((string) $ticketLocal[$claveTicket]);
-                    $configTicket[$claveTicket] = function_exists('mb_substr')
-                        ? mb_substr($textoTicket, 0, 180)
-                        : substr($textoTicket, 0, 180);
-                }
-            }
-        }
-    }
+    $identidadPos = nuviObtenerIdentidadNegocio();
+    $configTicket = nuviIdentidadConfigTicket($identidadPos);
     ?>
 
     <!DOCTYPE html>
@@ -37,7 +18,7 @@
 
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Punto de Venta - Tienda Nuvi</title>
+        <title>Punto de Venta · <?php echo htmlspecialchars($identidadPos['nombre'], ENT_QUOTES, 'UTF-8'); ?></title>
         <link rel="stylesheet" href="assets/pos.css?v=<?php echo (int) @filemtime(__DIR__ . '/assets/pos.css'); ?>">
         <?php renderAppHeaderStyles(); ?>
         <link rel="stylesheet" href="assets/pos-oscuro.css?v=<?php echo (int) @filemtime(__DIR__ . '/assets/pos-oscuro.css'); ?>">
@@ -49,7 +30,7 @@
         <div class="contenedor">
 
 
-            <h1>🏪 Punto de Venta - Nuvi</h1>
+            <h1><?php echo htmlspecialchars(($identidadPos['icono_emoji'] ?: '🏪') . ' Punto de Venta · ' . $identidadPos['nombre'], ENT_QUOTES, 'UTF-8'); ?></h1>
 
             <div style="display:flex; justify-content:flex-end; gap:10px; margin:-8px 0 18px 0; align-items:center; flex-wrap:wrap;">
                 <button id="btn-venta-libre" onclick="abrirVentaLibre()" type="button" style="background:#0f766e; color:white; padding:10px 14px; border:none; border-radius:10px; font-weight:700; cursor:pointer;">
