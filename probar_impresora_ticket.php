@@ -15,7 +15,7 @@ try {
     }
     $config = nuviObtenerConfigImpresora($conexion);
     if (!$config['activa']) {
-        throw new RuntimeException('Guarda primero la IP de la impresora y actívala.');
+        throw new RuntimeException('Guarda primero la configuración de la impresora y actívala.');
     }
     $datos = [
         'venta' => [
@@ -36,7 +36,7 @@ try {
         ]],
     ];
     nuviEnviarTicketImpresora($config, nuviConstruirTicketEscPos($datos));
-    nuviRegistrarAuditoria($conexion, 'prueba_impresora', 'impresora_ticket', null, 'Prueba de impresión enviada.', ['host' => $config['host'], 'puerto' => $config['puerto']]);
+    nuviRegistrarAuditoria($conexion, 'prueba_impresora', 'impresora_ticket', null, 'Prueba de impresión enviada.', ['tipo_conexion' => $config['tipo_conexion'] ?? 'red', 'host' => $config['host'], 'puerto' => $config['puerto'], 'ruta_usb' => $config['ruta_usb'] ?? '']);
     echo json_encode(['success' => true, 'message' => 'Prueba enviada a ' . $config['nombre'] . '.'], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $error) {
     http_response_code(400);

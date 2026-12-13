@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Miscelánea Nuvi",
-  "short_name": "Nuvi",
-  "description": "Punto de venta e inventario de Miscelánea Nuvi.",
+  "name": "Tienda Nuvi POS",
+  "short_name": "Nuvi POS",
+  "description": "Punto de venta e inventario.",
   "lang": "es-MX",
   "start_url": "./punto_de_venta.php",
   "scope": "./",

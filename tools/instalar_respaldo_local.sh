@@ -100,7 +100,7 @@ fi
 
 cat > "$SERVICE_FILE" <<EOF
 [Unit]
-Description=Respaldo verificado de Miscelanea Nuvi
+Description=Respaldo verificado de Tienda Nuvi POS
 Wants=network-online.target
 After=network-online.target mariadb.service mysql.service
 
@@ -111,7 +111,7 @@ EOF
 
 cat > "$TIMER_FILE" <<'EOF'
 [Unit]
-Description=Respaldo diario persistente de Miscelanea Nuvi
+Description=Respaldo diario persistente de Tienda Nuvi POS
 
 [Timer]
 OnCalendar=*-*-* 02:00:00

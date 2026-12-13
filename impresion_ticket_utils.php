@@ -15,8 +15,10 @@ function nuviImpresionConfigPredeterminada(): array
 {
     return [
         'activa' => false,
+        'tipo_conexion' => 'red',
         'host' => '',
         'puerto' => 9100,
+        'ruta_usb' => '',
         'nombre' => 'Impresora de tickets',
     ];
 }
@@ -38,12 +40,31 @@ function nuviImpresionEsIpPrivada(string $host): bool
         || ($partes[0] === 192 && $partes[1] === 168);
 }
 
+function nuviImpresionEsRutaUsbLinuxValida(string $ruta): bool
+{
+    return preg_match('#^/dev/(?:usb/)?lp[0-9]{1,2}$#', $ruta) === 1;
+}
+
+function nuviImpresionEsColaWindowsValida(string $cola): bool
+{
+    if ($cola === '' || str_contains($cola, '..')) {
+        return false;
+    }
+    return preg_match('/^(?:\\\\\\\\(?:localhost|127\\.0\\.0\\.1)\\\\)?[A-Za-z0-9 ._()-]{1,80}$/', $cola) === 1;
+}
+
 function nuviImpresionNormalizarConfig(array $datos): array
 {
     $config = nuviImpresionConfigPredeterminada();
     $config['activa'] = !empty($datos['activa']);
+    $tipo = strtolower(trim((string) ($datos['tipo_conexion'] ?? 'red')));
+    if (!in_array($tipo, ['red', 'usb_linux', 'cola_windows'], true)) {
+        $tipo = 'red';
+    }
+    $config['tipo_conexion'] = $tipo;
     $config['host'] = trim((string) ($datos['host'] ?? ''));
     $config['puerto'] = (int) ($datos['puerto'] ?? 9100);
+    $config['ruta_usb'] = nuviImpresionTextoCorto((string) ($datos['ruta_usb'] ?? ''), 120);
     $config['nombre'] = nuviImpresionTextoCorto((string) ($datos['nombre'] ?? $config['nombre']), 80);
 
     if ($config['nombre'] === '') {
@@ -52,11 +73,27 @@ function nuviImpresionNormalizarConfig(array $datos): array
     if ($config['puerto'] !== 9100) {
         throw new InvalidArgumentException('Esta integración usa el puerto RAW 9100 de la impresora.');
     }
-    if ($config['activa'] && !nuviImpresionEsIpPrivada($config['host'])) {
-        throw new InvalidArgumentException('Indica una IP privada válida de la impresora, por ejemplo 192.168.1.210.');
-    }
-    if (!$config['activa'] && $config['host'] !== '' && !nuviImpresionEsIpPrivada($config['host'])) {
-        throw new InvalidArgumentException('La IP guardada no pertenece a una red local privada.');
+    if ($tipo === 'red') {
+        if ($config['activa'] && !nuviImpresionEsIpPrivada($config['host'])) {
+            throw new InvalidArgumentException('Indica una IP privada válida de la impresora, por ejemplo 192.168.1.210.');
+        }
+        if (!$config['activa'] && $config['host'] !== '' && !nuviImpresionEsIpPrivada($config['host'])) {
+            throw new InvalidArgumentException('La IP guardada no pertenece a una red local privada.');
+        }
+    } elseif ($tipo === 'usb_linux') {
+        if ($config['activa'] && !nuviImpresionEsRutaUsbLinuxValida($config['ruta_usb'])) {
+            throw new InvalidArgumentException('Indica una ruta USB válida en Linux, por ejemplo /dev/usb/lp0 o /dev/lp0.');
+        }
+        if (!$config['activa'] && $config['ruta_usb'] !== '' && !nuviImpresionEsRutaUsbLinuxValida($config['ruta_usb'])) {
+            throw new InvalidArgumentException('La ruta USB debe seguir el formato /dev/usb/lp0 o /dev/lp0.');
+        }
+    } elseif ($tipo === 'cola_windows') {
+        if ($config['activa'] && !nuviImpresionEsColaWindowsValida($config['ruta_usb'])) {
+            throw new InvalidArgumentException('Indica el nombre compartido de la impresora en Windows, por ejemplo POS-80.');
+        }
+        if (!$config['activa'] && $config['ruta_usb'] !== '' && !nuviImpresionEsColaWindowsValida($config['ruta_usb'])) {
+            throw new InvalidArgumentException('El nombre de la cola de Windows contiene caracteres no permitidos.');
+        }
     }
     return $config;
 }
@@ -70,13 +107,26 @@ function nuviImpresionAsegurarTablaConfiguracion(mysqli $conexion): bool
     $sql = "CREATE TABLE IF NOT EXISTS configuracion_impresora_ticket (
         id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
         activa TINYINT(1) NOT NULL DEFAULT 0,
+        tipo_conexion VARCHAR(20) NOT NULL DEFAULT 'red',
         host VARCHAR(45) NOT NULL DEFAULT '',
         puerto SMALLINT UNSIGNED NOT NULL DEFAULT 9100,
+        ruta_usb VARCHAR(120) NOT NULL DEFAULT '',
         nombre VARCHAR(80) NOT NULL DEFAULT 'Impresora de tickets',
         id_usuario_actualizacion INT UNSIGNED DEFAULT NULL,
         actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
-    $resultado = mysqli_query($conexion, $sql) === true;
+    $ok = mysqli_query($conexion, $sql) === true;
+    if ($ok) {
+        $colTipo = mysqli_query($conexion, "SHOW COLUMNS FROM configuracion_impresora_ticket LIKE 'tipo_conexion'");
+        if (!$colTipo || mysqli_num_rows($colTipo) === 0) {
+            $ok = mysqli_query($conexion, "ALTER TABLE configuracion_impresora_ticket ADD COLUMN tipo_conexion VARCHAR(20) NOT NULL DEFAULT 'red' AFTER activa") === true;
+        }
+        $colRuta = mysqli_query($conexion, "SHOW COLUMNS FROM configuracion_impresora_ticket LIKE 'ruta_usb'");
+        if ($ok && (!$colRuta || mysqli_num_rows($colRuta) === 0)) {
+            $ok = mysqli_query($conexion, "ALTER TABLE configuracion_impresora_ticket ADD COLUMN ruta_usb VARCHAR(120) NOT NULL DEFAULT '' AFTER puerto") === true;
+        }
+    }
+    $resultado = $ok;
     if (!$resultado) {
         error_log('Nuvi impresión: no se pudo preparar configuración: ' . mysqli_error($conexion));
     }
@@ -95,7 +145,10 @@ function nuviObtenerConfigImpresora(mysqli $conexion): array
     if (!nuviImpresionTieneConfiguracion($conexion)) {
         return $predeterminada;
     }
-    $res = mysqli_query($conexion, 'SELECT activa, host, puerto, nombre FROM configuracion_impresora_ticket WHERE id = 1 LIMIT 1');
+    $resCol = mysqli_query($conexion, "SHOW COLUMNS FROM configuracion_impresora_ticket LIKE 'tipo_conexion'");
+    $tieneUsb = $resCol instanceof mysqli_result && mysqli_num_rows($resCol) > 0;
+    $campos = $tieneUsb ? 'activa, tipo_conexion, host, puerto, ruta_usb, nombre' : 'activa, host, puerto, nombre';
+    $res = mysqli_query($conexion, "SELECT {$campos} FROM configuracion_impresora_ticket WHERE id = 1 LIMIT 1");
     $fila = $res instanceof mysqli_result ? mysqli_fetch_assoc($res) : null;
     if (!$fila) {
         return $predeterminada;
@@ -115,16 +168,18 @@ function nuviGuardarConfigImpresora(mysqli $conexion, array $config, int $idUsua
     }
     $config = nuviImpresionNormalizarConfig($config);
     $activa = $config['activa'] ? 1 : 0;
+    $tipo = $config['tipo_conexion'];
     $host = $config['host'];
     $puerto = $config['puerto'];
+    $rutaUsb = $config['ruta_usb'];
     $nombre = $config['nombre'];
-    $sql = 'INSERT INTO configuracion_impresora_ticket (id, activa, host, puerto, nombre, id_usuario_actualizacion) VALUES (1, ?, ?, ?, ?, ?) '
-        . 'ON DUPLICATE KEY UPDATE activa = VALUES(activa), host = VALUES(host), puerto = VALUES(puerto), nombre = VALUES(nombre), id_usuario_actualizacion = VALUES(id_usuario_actualizacion)';
+    $sql = 'INSERT INTO configuracion_impresora_ticket (id, activa, tipo_conexion, host, puerto, ruta_usb, nombre, id_usuario_actualizacion) VALUES (1, ?, ?, ?, ?, ?, ?, ?) '
+        . 'ON DUPLICATE KEY UPDATE activa = VALUES(activa), tipo_conexion = VALUES(tipo_conexion), host = VALUES(host), puerto = VALUES(puerto), ruta_usb = VALUES(ruta_usb), nombre = VALUES(nombre), id_usuario_actualizacion = VALUES(id_usuario_actualizacion)';
     $stmt = mysqli_prepare($conexion, $sql);
     if (!$stmt) {
         throw new RuntimeException('No se pudo preparar el guardado de la impresora.');
     }
-    mysqli_stmt_bind_param($stmt, 'isisi', $activa, $host, $puerto, $nombre, $idUsuario);
+    mysqli_stmt_bind_param($stmt, 'ississi', $activa, $tipo, $host, $puerto, $rutaUsb, $nombre, $idUsuario);
     if (!mysqli_stmt_execute($stmt)) {
         $error = mysqli_stmt_error($stmt);
         mysqli_stmt_close($stmt);
@@ -769,9 +824,64 @@ function nuviConstruirListaSurtidoEscPos(array $lineas, array $opciones = []): s
     return $salida . $gs . "V\x00";
 }
 
+function nuviEnviarBytesFlujoImpresora($flujo, string $contenido, string $mensajeError): void
+{
+    $offset = 0;
+    $longitud = strlen($contenido);
+    try {
+        while ($offset < $longitud) {
+            $escrito = fwrite($flujo, substr($contenido, $offset));
+            if ($escrito === false || $escrito === 0) {
+                throw new RuntimeException($mensajeError);
+            }
+            $offset += $escrito;
+        }
+    } finally {
+        fclose($flujo);
+    }
+}
+
 function nuviEnviarTicketImpresora(array $config, string $contenido): void
 {
-    if (!$config['activa'] || !nuviImpresionEsIpPrivada((string) $config['host'])) {
+    if (empty($config['activa'])) {
+        throw new RuntimeException('La impresora de tickets no está activada.');
+    }
+
+    $tipo = (string) ($config['tipo_conexion'] ?? 'red');
+    if ($tipo === 'usb_linux') {
+        $ruta = (string) ($config['ruta_usb'] ?? '');
+        if (!nuviImpresionEsRutaUsbLinuxValida($ruta)) {
+            throw new RuntimeException('La ruta USB de la impresora no es válida.');
+        }
+        if (!file_exists($ruta)) {
+            throw new RuntimeException("No se encontró la impresora USB en {$ruta}. Verifica que esté encendida y conectada.");
+        }
+        $flujo = @fopen($ruta, 'wb');
+        if (!$flujo) {
+            throw new RuntimeException("Sin permiso para escribir en {$ruta}. Ejecuta en Ubuntu: sudo usermod -aG lp www-data && sudo systemctl restart apache2");
+        }
+        nuviEnviarBytesFlujoImpresora($flujo, $contenido, 'No se pudo enviar el ticket completo por USB.');
+        return;
+    }
+
+    if ($tipo === 'cola_windows') {
+        $cola = (string) ($config['ruta_usb'] ?? '');
+        if (!nuviImpresionEsColaWindowsValida($cola)) {
+            throw new RuntimeException('El nombre compartido de la cola de Windows no es válido.');
+        }
+        if (PHP_OS_FAMILY !== 'Windows') {
+            throw new RuntimeException('La impresión por cola compartida de Windows solo está disponible cuando el servidor corre en Windows.');
+        }
+        $destino = str_starts_with($cola, '\\\\') ? $cola : '\\\\localhost\\' . $cola;
+        $flujo = @fopen($destino, 'wb');
+        if (!$flujo) {
+            throw new RuntimeException("No se pudo abrir la impresora compartida {$destino}. Verifica que esté compartida con ese nombre.");
+        }
+        nuviEnviarBytesFlujoImpresora($flujo, $contenido, 'No se pudo enviar el ticket completo a la cola de Windows.');
+        return;
+    }
+
+    if (!nuviImpresionEsIpPrivada((string) ($config['host'] ?? ''))) {
         throw new RuntimeException('La impresora de red no está configurada.');
     }
     $errorNumero = 0;
@@ -781,17 +891,5 @@ function nuviEnviarTicketImpresora(array $config, string $contenido): void
         throw new RuntimeException('No se pudo conectar con ' . $config['nombre'] . '. Revisa su IP, cable LAN y energía.');
     }
     stream_set_timeout($socket, 3);
-    $offset = 0;
-    $longitud = strlen($contenido);
-    try {
-        while ($offset < $longitud) {
-            $escrito = fwrite($socket, substr($contenido, $offset));
-            if ($escrito === false || $escrito === 0) {
-                throw new RuntimeException('La impresora no aceptó el ticket completo.');
-            }
-            $offset += $escrito;
-        }
-    } finally {
-        fclose($socket);
-    }
+    nuviEnviarBytesFlujoImpresora($socket, $contenido, 'La impresora no aceptó el ticket completo.');
 }

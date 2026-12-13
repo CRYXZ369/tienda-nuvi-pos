@@ -1,14 +1,29 @@
 <?php
 function renderNuviPwaHead() {
+    $nombrePwa = 'Tienda Nuvi';
+    try {
+        require_once __DIR__ . '/identidad_negocio_utils.php';
+        $identidadPwa = nuviObtenerIdentidadNegocio();
+        $nombreDetectado = trim((string) ($identidadPwa['nombre'] ?? ''));
+        if ($nombreDetectado !== '') {
+            $nombrePwa = $nombreDetectado;
+        }
+    } catch (Throwable $error) {
+        error_log('Nuvi PWA head: ' . $error->getMessage());
+    }
+    $nombrePwaEscapado = htmlspecialchars($nombrePwa, ENT_QUOTES, 'UTF-8');
+    $nombrePwaJson = json_encode($nombrePwa, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
     echo '<meta name="theme-color" content="#0f766e">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Nuvi">
-    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="apple-mobile-web-app-title" content="' . $nombrePwaEscapado . '">
+    <link rel="manifest" href="manifest.php">
     <link rel="icon" type="image/png" sizes="192x192" href="assets/nuvi-pwa-192.png">
     <link rel="apple-touch-icon" href="assets/nuvi-pwa-192.png">
-    <script defer src="js/nuvi-pwa.js?v=24"></script>';
+    <script>try{localStorage.setItem("nuvi_identidad_nombre",' . $nombrePwaJson . ');}catch(e){}</script>
+    <script defer src="js/nuvi-pwa.js?v=25"></script>';
     if (!empty($_SESSION['id_usuario']) && (session_status() === PHP_SESSION_ACTIVE || !empty($_SESSION['nuvi_csrf_token']))) {
         require_once __DIR__ . '/csrf_utils.php';
         $csrfEscapado = htmlspecialchars(nuviTokenCsrf(), ENT_QUOTES, 'UTF-8');

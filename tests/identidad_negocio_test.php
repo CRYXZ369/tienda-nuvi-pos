@@ -173,4 +173,27 @@ if ($backupScript === false || strpos($backupScript, 'NUVI_LOCAL_PHP') === false
     exit(1);
 }
 
-echo "OK: identidad del negocio, validación de logos, tickets dinámicos y scripts portables.\n";
+// 7. Manifest dinámico, manifest genérico y caja de emergencia con nombre configurable.
+$manifestPhp = file_get_contents(__DIR__ . '/../manifest.php');
+if ($manifestPhp === false || strpos($manifestPhp, 'nuviObtenerIdentidadNegocio') === false) {
+    fwrite(STDERR, "manifest.php debe consultar nuviObtenerIdentidadNegocio().\n");
+    exit(1);
+}
+$manifestStatic = file_get_contents(__DIR__ . '/../manifest.webmanifest');
+if ($manifestStatic === false || stripos($manifestStatic, 'Miscelánea Nuvi') !== false) {
+    fwrite(STDERR, "manifest.webmanifest debe ser genérico.\n");
+    exit(1);
+}
+$appHeaderSrc = file_get_contents(__DIR__ . '/../app_header.php');
+$offlineHtml = file_get_contents(__DIR__ . '/../offline.html');
+$cajaJs = file_get_contents(__DIR__ . '/../js/caja-emergencia.js');
+if ($appHeaderSrc === false || strpos($appHeaderSrc, 'href="manifest.php"') === false
+    || strpos($appHeaderSrc, 'nuvi_identidad_nombre') === false
+    || $offlineHtml === false || strpos($offlineHtml, 'id="titulo-emergencia"') === false
+    || $cajaJs === false || strpos($cajaJs, 'nuvi_identidad_nombre') === false
+) {
+    fwrite(STDERR, "Falta integración de identidad PWA y Caja de emergencia.\n");
+    exit(1);
+}
+
+echo "OK: identidad del negocio, validación de logos, tickets dinámicos, PWA y scripts portables.\n";

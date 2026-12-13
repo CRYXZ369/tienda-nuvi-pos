@@ -211,6 +211,8 @@ $identidadInventario = nuviObtenerIdentidadNegocio();
             <button id="btnVerCriticos" class="btn-criticos" type="button">🔥 Productos Críticos</button>
             <button id="btnStockNegativo" class="btn-criticos" type="button" aria-pressed="false">Ver existencias negativas</button>
             <button id="btnPorCompletar" class="btn-por-completar" type="button" aria-pressed="false">🏷️ Por completar (Venta libre)</button>
+            <a class="btn-csv-exportar" href="exportar_inventario_csv.php">📤 Exportar CSV</a>
+            <button id="btnImportarCsv" class="btn-csv-importar" type="button">📥 Importar CSV</button>
             <a class="btn-abastecimiento" href="abastecimiento.php">📥 Entradas y mermas</a>
         </div>
         <p id="avisoStockNegativo" class="aviso-inventario aviso-stock-negativo" role="status" aria-live="polite" style="display:none;"></p>
@@ -247,6 +249,34 @@ $identidadInventario = nuviObtenerIdentidadNegocio();
                 <button type="button" onclick="cerrarModalCriticos()" style="border:none;background:rgba(255,255,255,.22);color:#fff;padding:6px 10px;border-radius:8px;cursor:pointer;">Cerrar</button>
             </div>
             <div class="modal-body" id="modalCriticosBody">Cargando...</div>
+        </div>
+    </div>
+
+    <div id="modalImportarCsv" class="modal-backdrop" style="display:none; align-items:center; justify-content:center;" onclick="if(event.target.id==='modalImportarCsv'){cerrarModalCsv();}">
+        <div class="modal-box modal-csv-box" role="dialog" aria-modal="true" aria-labelledby="tituloImportarCsv">
+            <div class="modal-header" style="background:linear-gradient(135deg, #2563eb, #0f766e);">
+                <strong id="tituloImportarCsv">📥 Importar inventario desde CSV / Excel</strong>
+                <button type="button" onclick="cerrarModalCsv()" style="border:none;background:rgba(255,255,255,.22);color:#fff;padding:6px 10px;border-radius:8px;cursor:pointer;">Cerrar</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-top:0;">Carga cientos de productos de golpe desde Excel guardado como <strong>CSV UTF-8</strong> (soporta comas <code>,</code> o punto y coma <code>;</code>).</p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+                    <a href="exportar_inventario_csv.php?plantilla=1" class="btn-csv-exportar" style="text-decoration:none;">📄 Descargar plantilla CSV</a>
+                    <label style="display:flex; align-items:center; gap:6px; font-weight:700;">Modo:
+                        <select id="selectModoCsv" style="padding:7px 10px; border-radius:8px; border:1px solid #cbd5e1;">
+                            <option value="crear_y_actualizar">Crear nuevos y actualizar por código</option>
+                            <option value="solo_nuevos">Solo agregar nuevos (no tocar existentes)</option>
+                        </select>
+                    </label>
+                </div>
+                <input id="inputCsvInventario" type="file" accept=".csv,text/csv" style="width:100%; padding:10px; border:2px dashed #94a3b8; border-radius:10px; margin-bottom:12px;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+                    <button id="btnAnalizarCsv" type="button" class="btn-csv-importar">1. Analizar archivo (vista previa)</button>
+                    <button id="btnAplicarCsv" type="button" class="btn-abastecimiento" disabled>2. Confirmar e importar</button>
+                </div>
+                <div id="estadoImportacionCsv" class="aviso-inventario" style="display:none;"></div>
+                <div id="vistaPreviaCsv" style="max-height:280px; overflow:auto;"></div>
+            </div>
         </div>
     </div>
 
@@ -787,6 +817,91 @@ $identidadInventario = nuviObtenerIdentidadNegocio();
         }
 
         document.getElementById('btnVerCriticos').addEventListener('click', abrirModalCriticos);
+
+        let csvAnalizadoValido = false;
+        function cerrarModalCsv() {
+            document.getElementById('modalImportarCsv').style.display = 'none';
+        }
+        function abrirModalCsv() {
+            csvAnalizadoValido = false;
+            document.getElementById('btnAplicarCsv').disabled = true;
+            document.getElementById('estadoImportacionCsv').style.display = 'none';
+            document.getElementById('vistaPreviaCsv').innerHTML = '';
+            document.getElementById('modalImportarCsv').style.display = 'flex';
+        }
+        async function enviarCsvInventario(accion) {
+            const input = document.getElementById('inputCsvInventario');
+            const archivo = input.files && input.files[0];
+            const estado = document.getElementById('estadoImportacionCsv');
+            const preview = document.getElementById('vistaPreviaCsv');
+            const btnAnalizar = document.getElementById('btnAnalizarCsv');
+            const btnAplicar = document.getElementById('btnAplicarCsv');
+            if (!archivo) {
+                estado.className = 'aviso-inventario aviso-alerta';
+                estado.textContent = 'Selecciona primero un archivo .csv.';
+                estado.style.display = 'block';
+                return;
+            }
+            const form = new FormData();
+            form.append('archivo', archivo);
+            form.append('accion', accion);
+            form.append('modo', document.getElementById('selectModoCsv').value);
+            btnAnalizar.disabled = true;
+            btnAplicar.disabled = true;
+            estado.className = 'aviso-inventario aviso-por-completar';
+            estado.textContent = accion === 'previsualizar' ? 'Analizando archivo CSV...' : 'Importando productos al inventario...';
+            estado.style.display = 'block';
+            try {
+                const csrfMeta = document.querySelector('meta[name="nuvi-csrf"]');
+                const res = await fetch('importar_inventario_csv.php', {
+                    method: 'POST',
+                    headers: { 'X-Nuvi-CSRF': csrfMeta ? csrfMeta.content : '' },
+                    body: form
+                });
+                const datos = await res.json();
+                if (!res.ok || !datos.success) {
+                    throw new Error(datos.message || 'No se pudo procesar el archivo CSV.');
+                }
+                if (accion === 'previsualizar') {
+                    csvAnalizadoValido = Number(datos.validas_total || 0) > 0;
+                    btnAplicar.disabled = !csvAnalizadoValido;
+                    estado.className = datos.errores_total > 0 ? 'aviso-inventario aviso-alerta' : 'aviso-inventario aviso-ok';
+                    estado.textContent = `Delimitador "${datos.delimitador}" · Filas leídas: ${datos.total_filas} · Nuevos: ${datos.para_crear} · A actualizar: ${datos.para_actualizar} · Errores: ${datos.errores_total}`;
+                    let html = '';
+                    if (Array.isArray(datos.errores) && datos.errores.length) {
+                        html += '<ul style="margin:0 0 10px; padding-left:18px; color:#b91c1c;">'
+                            + datos.errores.map(e => `<li>Fila ${Number(e.fila)}: ${escaparTextoSurtido(e.motivo)}</li>`).join('')
+                            + '</ul>';
+                    }
+                    if (Array.isArray(datos.muestra) && datos.muestra.length) {
+                        html += '<table class="tabla-criticos"><thead><tr><th>Acción</th><th>Código</th><th>Nombre</th><th>Venta</th><th>Stock</th></tr></thead><tbody>'
+                            + datos.muestra.map(m => `<tr><td><span class="chip-estado ${m.accion === 'crear' ? 'estado-vigilancia' : 'estado-muy_urgente'}">${m.accion === 'crear' ? 'Nuevo' : 'Actualizar'}</span></td><td>${escaparTextoSurtido(m.codigo_barras)}</td><td>${escaparTextoSurtido(m.nombre)}</td><td>$${Number(m.precio_venta).toFixed(2)}</td><td>${Number(m.stock)}</td></tr>`).join('')
+                            + '</tbody></table>';
+                    }
+                    preview.innerHTML = html;
+                } else {
+                    csvAnalizadoValido = false;
+                    estado.className = 'aviso-inventario aviso-ok';
+                    estado.textContent = datos.message || 'Importación completada.';
+                    preview.innerHTML = '';
+                    const btnRefrescar = document.getElementById('btnRefrescarCache');
+                    if (btnRefrescar) btnRefrescar.click();
+                }
+            } catch (error) {
+                estado.className = 'aviso-inventario aviso-error';
+                estado.textContent = error.message || 'Error al procesar CSV.';
+            } finally {
+                btnAnalizar.disabled = false;
+                if (accion === 'previsualizar') btnAplicar.disabled = !csvAnalizadoValido;
+            }
+        }
+        document.getElementById('btnImportarCsv').addEventListener('click', abrirModalCsv);
+        document.getElementById('inputCsvInventario').addEventListener('change', () => {
+            csvAnalizadoValido = false;
+            document.getElementById('btnAplicarCsv').disabled = true;
+        });
+        document.getElementById('btnAnalizarCsv').addEventListener('click', () => enviarCsvInventario('previsualizar'));
+        document.getElementById('btnAplicarCsv').addEventListener('click', () => enviarCsvInventario('aplicar'));
     </script>
     <script src="js/buscar_productos.js?v=<?php echo (int) @filemtime(__DIR__ . '/js/buscar_productos.js'); ?>" defer></script>
     <style>
@@ -819,6 +934,14 @@ $identidadInventario = nuviObtenerIdentidadNegocio();
         .btn-por-completar[aria-pressed="true"] { background:#1d4ed8; box-shadow:0 0 0 3px rgba(37,99,235,.28); }
         .btn-abastecimiento { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; background:#0f766e; color:#fff; border:1px solid #0f766e; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:700; }
         .btn-abastecimiento:hover { background:#115e59; border-color:#115e59; }
+        .btn-csv-exportar { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; background:#0369a1; color:#fff; border:1px solid #0369a1; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:700; }
+        .btn-csv-exportar:hover { background:#075985; }
+        .btn-csv-importar { display:inline-flex; align-items:center; justify-content:center; background:#2563eb; color:#fff; border:1px solid #2563eb; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:700; }
+        .btn-csv-importar:hover { background:#1d4ed8; }
+        .modal-csv-box { width:min(820px, 100%); }
+        html.nuvi-tema-oscuro .modal-csv-box { background:#172033 !important; color:#e2e8f0 !important; }
+        html.nuvi-tema-oscuro .modal-csv-box select,
+        html.nuvi-tema-oscuro .modal-csv-box input[type="file"] { background:#0f172a !important; color:#f8fafc !important; border-color:#475569 !important; }
         .paginacion-inventario { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:16px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; }
         .paginacion-resumen { font-size:.9rem; font-weight:700; color:#334155; }
         .paginacion-controles { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }

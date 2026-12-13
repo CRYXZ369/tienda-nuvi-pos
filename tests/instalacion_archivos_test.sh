@@ -6,12 +6,7 @@ temporal="$(mktemp -d)"
 origen="$temporal/origen"
 destino="$temporal/destino"
 cleanup() {
-    rm -f -- "$origen/app.php" "$origen/.env.local" "$origen/tienda_nuvi.backup.sql" \
-        "$origen/config/local.php" "$origen/config/local.example.php" \
-        "$origen/backups/copia.sql" "$origen/logs/error.log" \
-        "$destino/app.php" "$destino/config/local.example.php" "$temporal/error"
-    rmdir -- "$origen/config" "$origen/backups" "$origen/logs" "$origen/hijo" \
-        "$destino/config" "$destino/hijo" "$origen" "$destino" "$temporal"
+    rm -rf -- "$temporal"
 }
 trap cleanup EXIT
 
@@ -39,4 +34,20 @@ if bash "$raiz/tools/copiar_archivos_instalacion.sh" "$origen" "$destino" 2>"$te
     printf 'Se aceptó un destino que ya contenía archivos.\n' >&2
     exit 1
 fi
-printf 'OK: copia de instalación y exclusiones\n'
+
+# Probar actualizar.sh --solo-archivos preservando config, logs e identidad
+mkdir -p "$destino/config" "$destino/logs" "$destino/assets/identidad" "$origen/assets/identidad"
+printf 'config_real' > "$destino/config/local.php"
+printf 'ticket_real' > "$destino/config/ticket.local.php"
+printf 'log_real' > "$destino/logs/error.log"
+printf 'logo_real' > "$destino/assets/identidad/logo.png"
+printf 'logo_nuevo' > "$origen/assets/identidad/logo.png"
+printf 'aplicacion_v2' > "$origen/app.php"
+cp "$raiz/actualizar.sh" "$origen/actualizar.sh"
+NUVI_BACKUP_DIR="$temporal/respaldo_act" bash "$origen/actualizar.sh" "$destino" --solo-archivos >/dev/null
+[[ "$(cat "$destino/app.php")" == aplicacion_v2 ]]
+[[ "$(cat "$destino/config/local.php")" == config_real ]]
+[[ "$(cat "$destino/config/ticket.local.php")" == ticket_real ]]
+[[ "$(cat "$destino/logs/error.log")" == log_real ]]
+[[ "$(cat "$destino/assets/identidad/logo.png")" == logo_real ]]
+printf 'OK: copia de instalación, exclusiones y actualizar.sh\n'

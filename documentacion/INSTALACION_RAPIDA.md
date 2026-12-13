@@ -72,3 +72,18 @@ sudo bash tools/instalar_respaldo_local.sh
 ```
 
 El estado del último respaldo verificado aparecerá como semáforo en la pantalla **🧾 Bitácora** dentro de Nuvi.
+
+---
+
+## 🔄 Cómo actualizar de versión sin perder tus datos
+
+- **En Linux:** descarga la nueva versión y ejecuta:
+  ```bash
+  sudo bash /tmp/tienda-nuvi-linux/actualizar.sh
+  ```
+- **En Windows (XAMPP):** descarga el código nuevo y ejecuta en PowerShell (como administrador):
+  ```powershell
+  .\installer\windows\actualizar_windows.ps1
+  ```
+
+Ambos actualizadores crean un respaldo previo automático, conservan `config/local.php`, tu identidad/logo y logs, y aplican las nuevas migraciones.

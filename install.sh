@@ -41,7 +41,7 @@ mostrar_banner() {
     fi
     printf '\n'
     printf '   %s/\\_____/\\%s       %s╔══════════════════════════════════════════╗%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_RESET"
-    printf '  %s/  o   o  \\%s      %s║%s         TIENDA NUVI POS · v1.4.2         %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BOLD$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
+    printf '  %s/  o   o  \\%s      %s║%s         TIENDA NUVI POS · v1.5.0         %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BOLD$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
     printf ' %s( ==  ^  == )%s     %s║%s  Instalador automático · Punto de Venta  %s║%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_BLANCO" "$C_BOLD$C_CYAN" "$C_RESET"
     printf '  %s)         (%s      %s╚══════════════════════════════════════════╝%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD$C_CYAN" "$C_RESET"
     printf ' %s(           )%s        %sRápido · Seguro · Listo para mostrador%s\n' "$C_CYAN" "$C_RESET" "$C_DIM" "$C_RESET"
@@ -108,6 +108,10 @@ ejecutar_con_spinner() {
     printf '%s--- Últimas líneas de detalle ---%s\n' "$C_DIM" "$C_RESET" >&2
     tail -n 25 -- "$INSTALL_LOG" >&2 || true
     printf '%s---------------------------------%s\n' "$C_DIM" "$C_RESET" >&2
+    if grep -qiE 'not valid yet|no es v[aá]lido todav[ií]a|InRelease' "$INSTALL_LOG" 2>/dev/null; then
+        printf '\n  %s⚠ Parece que la fecha u hora del equipo está atrasada (frecuente al restaurar una instantánea de VM).%s\n' "$C_AMARILLO" "$C_RESET" >&2
+        printf '  %sAjusta la hora con:%s sudo timedatectl set-ntp false && sudo date -s "%s"\n' "$C_AMARILLO" "$C_RESET" "$(date '+%Y-%m-%d %H:%M:%S')" >&2
+    fi
     return "$rc"
 }
 

@@ -239,16 +239,25 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
         </section>
 
         <section class="panel" id="panel-impresora">
-            <h2>🖨 Impresora térmica en red</h2>
-            <p class="intro">Conecta tu impresora térmica ESC/POS por cable LAN al mismo switch/router que el servidor. Las tablets imprimirán a través de Nuvi sin Bluetooth, Internet ni una app instalada en cada caja.</p>
+            <h2>🖨 Impresora térmica (LAN o USB)</h2>
+            <p class="intro">Conecta tu impresora térmica ESC/POS por red LAN al router, o directamente por cable USB al servidor (Linux o cola compartida en Windows). Las tablets imprimirán a través de Nuvi sin apps adicionales.</p>
             <form id="form-impresora">
                 <div class="grid">
                     <div><label for="impresora-nombre">Nombre visible</label><input id="impresora-nombre" maxlength="80" required placeholder="Ej. Térmica mostrador"></div>
-                    <div><label for="impresora-host">IP asignada por la red</label><input id="impresora-host" inputmode="decimal" maxlength="45" placeholder="Ej. 192.168.1.210"></div>
-                    <div><label for="impresora-puerto">Puerto de impresión</label><input id="impresora-puerto" value="9100" readonly aria-describedby="ayuda-puerto"></div>
-                    <div><label class="check" for="impresora-activa"><input id="impresora-activa" type="checkbox"> Activar impresión directa por LAN</label><small id="ayuda-puerto" class="muted">Usa protocolo RAW ESC/POS en el puerto 9100. Reserva esta IP en tu router para que no cambie.</small></div>
+                    <div>
+                        <label for="impresora-tipo">Tipo de conexión</label>
+                        <select id="impresora-tipo">
+                            <option value="red">Red LAN (IP privada · puerto 9100)</option>
+                            <option value="usb_linux">Cable USB en servidor Linux (/dev/usb/lp0)</option>
+                            <option value="cola_windows">Impresora USB compartida en Windows</option>
+                        </select>
+                    </div>
+                    <div id="grupo-impresora-host"><label for="impresora-host">IP asignada por la red</label><input id="impresora-host" inputmode="decimal" maxlength="45" placeholder="Ej. 192.168.1.210"></div>
+                    <div id="grupo-impresora-puerto"><label for="impresora-puerto">Puerto de impresión</label><input id="impresora-puerto" value="9100" readonly aria-describedby="ayuda-puerto"></div>
+                    <div id="grupo-impresora-usb" hidden><label for="impresora-ruta-usb" id="label-impresora-usb">Dispositivo USB / cola</label><input id="impresora-ruta-usb" maxlength="120" placeholder="/dev/usb/lp0"></div>
+                    <div><label class="check" for="impresora-activa"><input id="impresora-activa" type="checkbox"> Activar impresión directa de tickets</label><small id="ayuda-puerto" class="muted">Usa protocolo RAW ESC/POS.</small></div>
                 </div>
-                <div class="ejemplo"><strong>Antes de activar:</strong> imprime la hoja de autoprueba de la térmica, localiza su dirección IPv4 y confirma que está conectada al switch/router de la sucursal, no al puerto WAN.</div>
+                <div class="ejemplo" id="ayuda-impresora-modo"><strong>Antes de activar:</strong> imprime la hoja de autoprueba de la térmica, localiza su dirección IPv4 y confirma que está conectada al switch/router de la sucursal, no al puerto WAN.</div>
                 <div class="actions"><button id="guardar-impresora" type="submit">Guardar impresora</button><button id="probar-impresora" class="secondary" type="button">Imprimir prueba</button></div>
                 <div id="mensaje-impresora" role="status"></div>
             </form>
@@ -326,13 +335,38 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
             el.textContent = texto;
             el.className = error ? 'error' : 'ok';
         };
+        const actualizarModoImpresora = () => {
+            const tipo = $('impresora-tipo').value || 'red';
+            const esRed = tipo === 'red';
+            $('grupo-impresora-host').hidden = !esRed;
+            $('grupo-impresora-puerto').hidden = !esRed;
+            $('grupo-impresora-usb').hidden = esRed;
+            if (tipo === 'usb_linux') {
+                $('label-impresora-usb').textContent = 'Ruta de dispositivo USB en Linux';
+                $('impresora-ruta-usb').placeholder = '/dev/usb/lp0';
+                $('ayuda-puerto').textContent = 'Envía ESC/POS directo al puerto USB del servidor Ubuntu/Debian.';
+                $('ayuda-impresora-modo').innerHTML = '<strong>En Linux/Ubuntu:</strong> conecta la térmica por USB, verifica la ruta con <code>ls /dev/usb/lp*</code> y asegúrate de dar permiso al usuario web (<code>sudo usermod -aG lp www-data</code>).';
+            } else if (tipo === 'cola_windows') {
+                $('label-impresora-usb').textContent = 'Nombre compartido en Windows';
+                $('impresora-ruta-usb').placeholder = 'Ej. POS-80';
+                $('ayuda-puerto').textContent = 'Envía RAW ESC/POS a \\\\localhost\\NOMBRE_COMPARTIDO en XAMPP/Windows.';
+                $('ayuda-impresora-modo').innerHTML = '<strong>En Windows/XAMPP:</strong> comparte tu impresora térmica en Panel de Control → Dispositivos e Impresoras (ej. nombre compartido <code>POS-80</code>) y escríbelo aquí.';
+            } else {
+                $('ayuda-puerto').textContent = 'Usa protocolo RAW ESC/POS en el puerto 9100. Reserva esta IP en tu router para que no cambie.';
+                $('ayuda-impresora-modo').innerHTML = '<strong>Antes de activar:</strong> imprime la hoja de autoprueba de la térmica, localiza su dirección IPv4 y confirma que está conectada al switch/router de la sucursal, no al puerto WAN.';
+            }
+        };
         const aplicarConfigImpresora = () => {
             $('impresora-nombre').value = configImpresora.nombre || 'Impresora de tickets';
+            $('impresora-tipo').value = configImpresora.tipo_conexion || 'red';
             $('impresora-host').value = configImpresora.host || '';
             $('impresora-puerto').value = configImpresora.puerto || 9100;
+            $('impresora-ruta-usb').value = configImpresora.ruta_usb || '';
             $('impresora-activa').checked = Boolean(configImpresora.activa);
             $('probar-impresora').disabled = !configImpresora.activa;
+            actualizarModoImpresora();
         };
+        $('impresora-tipo').addEventListener('change', actualizarModoImpresora);
         $('form-impresora').addEventListener('submit', async event => {
             event.preventDefault();
             const boton = $('guardar-impresora');
@@ -342,8 +376,10 @@ $identidadNegocio = nuviObtenerIdentidadNegocio(isset($conexion) && $conexion in
                     method: 'POST', headers: {'Content-Type': 'application/json', 'X-Nuvi-CSRF': <?php echo json_encode(nuviTokenCsrf()); ?>},
                     body: JSON.stringify({
                         nombre: $('impresora-nombre').value.trim(),
+                        tipo_conexion: $('impresora-tipo').value,
                         host: $('impresora-host').value.trim(),
                         puerto: 9100,
+                        ruta_usb: $('impresora-ruta-usb').value.trim(),
                         activa: $('impresora-activa').checked
                     })
                 });

@@ -103,7 +103,7 @@ No necesitas instalar nada de tiendas de aplicaciones:
 | Área | Funciones principales |
 | :--- | :--- |
 | **🛒 Cobro en mostrador** | Lector USB/Bluetooth HID y escáner por cámara **100% local sin internet** (`html5-qrcode` integrado). **🏷️ Venta libre** para cobrar y dar de alta artículos nuevos sin frenar la fila. Venta a granel por importe o peso, teclado táctil y botones rápidos (`Efectivo`, `Tarjeta` con cálculo de comisión por terminal, `Transferencia`, `Mixto`, `Pago exacto`, `$50`, `$100`, `$200`, `$500`). |
-| **📦 Inventario inteligente** | Edición inline de nombres, marcas, precios y stock; paginación de 100 en 100 para catálogos grandes; filtro rápido **🏷️ Por completar (Venta libre)**; semáforo de **Productos Críticos** con cálculo de surtido y envío a impresora térmica ESC/POS; existencias negativas visibles y alertas de contraste alto. |
+| **📦 Inventario inteligente** | Edición inline de nombres, marcas, precios y stock; **importación y exportación masiva por CSV/Excel** con plantilla y vista previa; paginación de 100 en 100 para catálogos grandes; filtro rápido **🏷️ Por completar (Venta libre)**; semáforo de **Productos Críticos** con cálculo de surtido y envío a impresora térmica ESC/POS; existencias negativas visibles y alertas de contraste alto. |
 | **📊 Cortes, estadísticas y libreta** | Día operativo configurable (06:00 a 06:00), gráficas locales en SVG (sin dependencias CDN), libreta digital de fiados con historial y límites de crédito, gestión de entradas/compras/mermas y agenda semanal de pedidos a proveedor. |
 | **🛡️ Resiliencia y seguridad** | **Caja de emergencia** offline con cola de ventas y sincronización al volver el servidor; protección **CSRF** unificada en endpoints y formularios; **tema claro y oscuro** de alto contraste; bitácora de auditoría, perfiles rápidos en dispositivos HTTPS de confianza y scripts de respaldo automático verificado (`SHA-256` + `systemd`). |
 
@@ -125,7 +125,8 @@ No necesitas instalar nada de tiendas de aplicaciones:
 - `consultar_productos.php`, `api/buscar_productos.php`, `js/buscar_productos.js`, `obtener_productos_criticos.php`: inventario paginado, búsqueda multipalabra, filtro *Por completar* y surtido.
 - `corte_caja.php`, `consultar_cortes.php`, `pagos_venta_utils.php`, `fecha_corte_utils.php`: cortes de caja e historial con gráficas SVG locales.
 - `reportes.php` y `exportar_reporte.php`: reportes operativos y exportación CSV.
-- `abastecimiento.php`, `pedidos_proveedor.php`, `configurar_terminal.php`, `bitacora.php`, `gestion_usuarios.php`: administración, impresoras térmicas de red, terminales y respaldos.
+- `abastecimiento.php`, `pedidos_proveedor.php`, `configurar_terminal.php`, `bitacora.php`, `gestion_usuarios.php`: administración, **identidad del negocio**, impresoras térmicas (**red LAN 9100**, **USB Linux** o **cola Windows**), terminales y respaldos.
+- `actualizar.sh` e `installer/windows/actualizar_windows.ps1`: actualizador automático de código y migraciones con respaldo previo (sin sobrescribir `config/local.php`, logos ni bitácoras).
 
 </details>
 

@@ -45,6 +45,7 @@ foreach ($migraciones as $migracion) {
 
 require_once 'conexion.php';
 require_once 'identidad_negocio_utils.php';
+require_once 'impresion_ticket_utils.php';
 if (isset($conexion) && $conexion instanceof mysqli) {
     if (!nuviIdentidadAsegurarTabla($conexion)) {
         fwrite(STDERR, "No se pudo preparar configuracion_negocio.\n");
@@ -53,6 +54,13 @@ if (isset($conexion) && $conexion instanceof mysqli) {
         exit(1);
     }
     fwrite(STDOUT, "OK configuracion_negocio\n");
+    if (!nuviImpresionAsegurarTablaConfiguracion($conexion)) {
+        fwrite(STDERR, "No se pudo preparar configuracion_impresora_ticket.\n");
+        $_SESSION = [];
+        session_destroy();
+        exit(1);
+    }
+    fwrite(STDOUT, "OK configuracion_impresora_ticket\n");
     $tablasExtra = [
         "CREATE TABLE IF NOT EXISTS proveedor_agenda (
             id_proveedor INT UNSIGNED NOT NULL PRIMARY KEY,

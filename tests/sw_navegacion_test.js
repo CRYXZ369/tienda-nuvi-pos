@@ -49,6 +49,8 @@ const assert = (cond, msg) => {
     // 1. Exportar CSV no debe interceptarse
     const resExport = await dispatchNavigate('https://tienda.local/nuvi/exportar_reporte.php?tipo=ventas');
     assert(resExport === null, 'exportar_reporte.php no debe ser interceptado por el SW.');
+    const resExportInv = await dispatchNavigate('https://tienda.local/nuvi/exportar_inventario_csv.php');
+    assert(resExportInv === null, 'exportar_inventario_csv.php no debe ser interceptado por el SW.');
 
     // 2. Ruta admin con HTTP 500 NO debe ocultarse en Caja de emergencia, y usa timeout >= 12000ms
     timeouts.length = 0;

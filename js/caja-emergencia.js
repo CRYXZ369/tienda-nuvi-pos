@@ -12,6 +12,15 @@
     let terminales = [];
     let motivosPendientes = new Map();
 
+    try {
+        const nombreNegocio = (localStorage.getItem('nuvi_identidad_nombre') || '').trim();
+        if (nombreNegocio) {
+            document.title = `Caja de emergencia · ${nombreNegocio}`;
+            const tituloEmergencia = $('titulo-emergencia');
+            if (tituloEmergencia) tituloEmergencia.textContent = `Caja de emergencia · ${nombreNegocio}`;
+        }
+    } catch (error) {}
+
     const dinero = centavos => '$' + (centavos / 100).toFixed(2);
     const avisar = texto => { $('mensaje').textContent = texto; };
     const normalizar = texto => String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();

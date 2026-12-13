@@ -32,12 +32,14 @@ jobs:
           for f in js/*.js; do
             node --check "$f"
           done
-          bash -n install.sh tools/*.sh
+          bash -n install.sh actualizar.sh tools/*.sh
       - name: Run CLI test suite
         run: |
           for t in \
             tests/csrf_y_inventario_test.php \
             tests/identidad_negocio_test.php \
+            tests/inventario_csv_test.php \
+            tests/impresion_usb_test.php \
             tests/venta_libre_test.php \
             tests/fecha_corte_test.php \
             tests/auth_solicitud_test.php \
@@ -58,13 +60,60 @@ jobs:
           mkdir -p dist /tmp/nuvi-pkg/tienda-nuvi-linux
           bash tools/copiar_archivos_instalacion.sh "$PWD" /tmp/nuvi-pkg/tienda-nuvi-linux
           tar -czf dist/tienda-nuvi-linux.tar.gz -C /tmp/nuvi-pkg tienda-nuvi-linux
-          for f in install.sh identidad_negocio_utils.php guardar_identidad_negocio.php assets/pos.css assets/pos-oscuro.css js/pos-app.js js/html5-qrcode.min.js registrar_producto_venta_libre.php; do
+          for f in install.sh actualizar.sh manifest.php identidad_negocio_utils.php guardar_identidad_negocio.php inventario_csv_utils.php exportar_inventario_csv.php importar_inventario_csv.php assets/pos.css assets/pos-oscuro.css js/pos-app.js js/html5-qrcode.min.js registrar_producto_venta_libre.php; do
             tar -tzf dist/tienda-nuvi-linux.tar.gz | grep -q "tienda-nuvi-linux/$f$"
           done
       - uses: actions/upload-artifact@v4
         with:
           name: tienda-nuvi-linux
           path: dist/tienda-nuvi-linux.tar.gz
+
+  database-tests:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: nuvi_ci_root
+          MARIADB_DATABASE: tienda_nuvi_test
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=10
+    env:
+      NUVI_DB_HOST: 127.0.0.1
+      NUVI_DB_USER: root
+      NUVI_DB_PASSWORD: nuvi_ci_root
+      NUVI_DB_NAME: tienda_nuvi_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli, mbstring, json
+      - name: Wait for MariaDB and prepare schema
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-client >/dev/null
+          for i in $(seq 1 20); do
+            if mariadb-admin ping -h 127.0.0.1 -u root -pnuvi_ci_root --silent; then
+              break
+            fi
+            sleep 2
+          done
+          mariadb -h 127.0.0.1 -u root -pnuvi_ci_root tienda_nuvi_test < database/schema.sql
+          php tools/ejecutar_migraciones_instalacion.php
+      - name: Run MariaDB integration tests
+        run: |
+          for t in \
+            tests/corte_consulta_test.php \
+            tests/dispositivos_confianza_test.php \
+            tests/ventas_revision_test.php \
+            tests/ventas_stock_test.php \
+            tests/inventario_csv_db_test.php
+          do
+            echo "Running $t ..."
+            php "$t"
+          done
 
   build-windows:
     runs-on: windows-latest
@@ -74,7 +123,7 @@ jobs:
         shell: pwsh
         run: |
           $failed = $false
-          foreach ($script in @('installer/windows/install_windows.ps1', 'installer/windows/build.ps1')) {
+          foreach ($script in @('installer/windows/install_windows.ps1', 'installer/windows/actualizar_windows.ps1', 'installer/windows/build.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile(
@@ -169,7 +218,7 @@ jobs:
             Stop-Process -Id $setup.Id -Force
             throw 'El instalador no terminó la prueba en 30 segundos.'
           }
-          foreach ($f in @('login.php', 'identidad_negocio_utils.php', 'guardar_identidad_negocio.php', 'assets\pos.css', 'assets\pos-oscuro.css', 'js\pos-app.js', 'js\html5-qrcode.min.js', 'registrar_producto_venta_libre.php')) {
+          foreach ($f in @('login.php', 'manifest.php', 'identidad_negocio_utils.php', 'guardar_identidad_negocio.php', 'inventario_csv_utils.php', 'exportar_inventario_csv.php', 'importar_inventario_csv.php', 'installer\windows\actualizar_windows.ps1', 'assets\pos.css', 'assets\pos-oscuro.css', 'js\pos-app.js', 'js\html5-qrcode.min.js', 'registrar_producto_venta_libre.php')) {
             if (!(Test-Path (Join-Path 'C:\xampp\htdocs\tienda-nuvi' $f))) {
               throw "Falta archivo en la instalación Windows: $f"
             }
@@ -183,7 +232,7 @@ jobs:
           path: dist/setup_POS_nuvi.exe
 
   release:
-    needs: [verify-and-package-linux, build-windows]
+    needs: [verify-and-package-linux, database-tests, build-windows]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:

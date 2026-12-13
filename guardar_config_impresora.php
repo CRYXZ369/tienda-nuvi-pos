@@ -27,7 +27,7 @@ try {
         'impresora_ticket',
         null,
         $config['activa'] ? 'Impresora de tickets configurada.' : 'Impresora de tickets desactivada.',
-        ['host' => $config['host'], 'puerto' => $config['puerto'], 'nombre' => $config['nombre'], 'activa' => $config['activa']]
+        ['tipo_conexion' => $config['tipo_conexion'], 'host' => $config['host'], 'puerto' => $config['puerto'], 'ruta_usb' => $config['ruta_usb'], 'nombre' => $config['nombre'], 'activa' => $config['activa']]
     );
     echo json_encode(['success' => true, 'config' => $config], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $error) {

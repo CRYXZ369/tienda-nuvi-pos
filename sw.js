@@ -1,5 +1,5 @@
 /* La caja de emergencia es estática; nunca se guardan páginas autenticadas. */
-const CACHE = 'nuvi-pwa-shell-v24';
+const CACHE = 'nuvi-pwa-shell-v25';
 const OFFLINE_URL = new URL('offline.html', self.registration.scope).href;
 const SHELL = [
     OFFLINE_URL,
@@ -42,8 +42,8 @@ self.addEventListener('fetch', (event) => {
 
     const url = new URL(request.url);
 
-    // Las descargas de reportes CSV no deben ser interceptadas ni abortadas.
-    if (request.mode === 'navigate' && url.pathname.endsWith('/exportar_reporte.php')) {
+    // Las descargas de reportes o inventario CSV no deben ser interceptadas ni abortadas.
+    if (request.mode === 'navigate' && (url.pathname.endsWith('/exportar_reporte.php') || url.pathname.endsWith('/exportar_inventario_csv.php'))) {
         return;
     }
 

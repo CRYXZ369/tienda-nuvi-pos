@@ -3,7 +3,7 @@
 [Setup]
 AppId={{A581AF09-111C-4EB2-9538-02C42293DA02}
 AppName=Tienda Nuvi POS
-AppVersion=1.4.2
+AppVersion=1.5.0
 AppPublisher=Tienda Nuvi
 DefaultDirName=C:\xampp\htdocs\tienda-nuvi
 DisableDirPage=yes
@@ -54,7 +54,7 @@ begin
 	if HasFiles then
 	begin
 		Log('La carpeta destino contiene archivos; no se sobrescribio nada.');
-		Result := 'La carpeta destino ya contiene archivos. No se sobrescribio nada.';
+		Result := 'La carpeta destino ya contiene archivos. No se sobrescribio nada. Si deseas actualizar sin perder datos ni config, usa installer\windows\actualizar_windows.ps1.';
 	end
 	else
 		Result := '';
